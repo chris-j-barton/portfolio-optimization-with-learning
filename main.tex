@@ -15,7 +15,9 @@
 \usepackage{hyperref}
 
 \title{\textbf{Optimal Portfolio Selection under Dynamic Learning:\\[6pt]
-       \large Stochastic Control, Filtering, and Mean-Reverting Dynamics}}
+       \large Stochastic Control, Filtering, and Mean-Reverting Dynamics}%
+       \thanks{The Python code and backtest results are available on GitHub.\newline
+       \url{https://github.com/chris-j-barton/portfolio-optimization-with-learning}}}
 \author{Chris Barton \\[10pt]
         Advised by Professor Lu Vy}
 \date{December 15th, 2026}
@@ -36,15 +38,18 @@ This project studies dynamic portfolio selection under partial information. Usin
 
 \section{Introduction and Motivation}\label{sec:intro}
 
-How much of a portfolio should be held in stocks? This answer depends on one's preferred investment style and utility. Many people operate under CRRA (Constant Relative Risk Aversion) as their utility for wealth. In simple terms, this means that a 3\% loss is a 3\% loss regardless of the amount of money invested in the portfolio.  Similarly, a 7\% gain on a portfolio worth \$100 is valued the same as a 7\% gain on a portfolio worth \$300,000. The classical answer under CRRA utility, due to reputable research done by Robert Merton\cite{merton1969}, is that an investor should hold a constant fraction of wealth in the stock. That fraction rises with the stock's expected excess return and falls with its volatility and the investor's risk aversion. The goal is to maximize expected returns while simultaneously minimizing risk. The recipe depends on the expected return, which is hard to estimate: even decades of data leave it uncertain relative to its size. A strategy that treats a single estimate as exact can therefore take on much more risk than the investor realizes. \\
+How much of a portfolio should be held in stocks? This answer depends on one's preferred investment style and utility. We assume constant relative risk aversion (CRRA). An investor who prefers a sure return to a given gamble over percentage returns will make the same choice whether the portfolio is worth \$100 or \$300,000. The classical answer under CRRA utility, due to reputable research done by Robert Merton\cite{merton1969}, is that an investor should hold a constant fraction of wealth in the stock. That fraction rises with the stock's expected excess return and falls with its volatility and the investor's risk aversion. The difficulty is estimating the expected return. Even with decades of data, the standard error can be large relative to the equity premium~\cite{merton1980}. A strategy that treats a single estimate as exact can therefore take on much more risk than the investor realizes. \\
 
-UCLA's Michael J. Brennan (1998) addresses this by treating the expected return as unknown and letting the investor learn about it as prices arrive\cite{brennan1998}. He starts with a prior belief and revises it continuously, using a Kalman filter\cite{liptserShiryaevII2001}. His uncertainty about the drift is itself a risk he must hedge, so the optimal stock holding is no longer constant. It moves over time along with the current estimate and with how much of the investment horizon remains. In Brennan's model the drift is a fixed number but is originally unknown. Therefore, learning eventually removes all uncertainty in the long term perspective. We relax this one step further by letting the drift be a mean-reverting random process. For the sake of this project, an Ornstein-Uhlenbeck process was chosen.  The investor's uncertainty then never disappears, and the estimate is pulled back toward a long-run level. The same filtering tools still apply\cite{fouque2015}. This gives three investors to compare: Merton's, who ignores uncertainty about the drift; Brennan's, who learns about a constant drift; and the Ornstein-Uhlenbeck extension, who learns about a mean-reverting one. \\
+Gennotte~\cite{gennotte1986} shows how to separate the problem of estimating expected returns from the portfolio decision. Brennan~\cite{brennan1998} studies the case in which the expected return is constant but unknown and the investor learns from prices. The investor starts with a prior belief about the drift and updates it as prices arrive, using a Kalman filter~\cite{liptserShiryaevII2001}. The optimal stock weight depends on the current estimate, how uncertain the investor is about it and how much time is left to invest. If the drift is constant, that uncertainty eventually vanishes.
 
-The mathematical framework is stochastic optimal control. The investor chooses their stock holding continuously over time to maximize the expected utility of terminal wealth, while wealth evolves randomly. The central idea is the dynamic programming principle: the best plan from today onward is the best choice today combined with acting optimally afterward. This turns the problem into a single partial differential equation, the Hamilton-Jacobi-Bellman (HJB) equation, for the value function, which is the best achievable expected utility given the current state and time. Solving it also yields the optimal portfolio rule.\cite{pham2009} \\
+\medskip
+What if the drift itself changes? We let it follow a mean-reverting Ornstein--Uhlenbeck process and use the same filtering approach~\cite{fouque2015}. Even after a long history of prices, the investor still faces uncertainty because new shocks keep changing the drift. \\
 
-The method works well here for four reasons. First, CRRA utility makes the problem scale with wealth, so wealth factors out of the value function and one fewer variable remains. Second, the Kalman filter turns a problem with a hidden drift into one where everything is observable: the state is just wealth and the current drift estimate, and the filter's uncertainty is a known function of time. Third, the linear and Gaussian structure means the value function takes an exponential-quadratic form, which reduces the HJB equation to a small system of ordinary differential equations. These have explicit solutions in the Brennan case and in the Ornstein-Uhlenbeck case. Fourth, the best stock holding at each moment comes from maximizing a concave quadratic, so it has a unique closed-form answer. As with any HJB derivation, the result is a candidate that must be verified to confirm it is truly optimal. \\
+The mathematical framework is stochastic optimal control. The investor chooses their stock holding continuously over time to maximize the expected utility of terminal wealth, while wealth evolves randomly. The value function gives the highest expected utility the investor can achieve from a given state and time. The dynamic programming principle relates this value to the choice the investor makes over the next short interval. It leads to the Hamilton--Jacobi--Bellman (HJB) equation, whose solution gives both the value function and the optimal portfolio rule~\cite{pham2009}. \\
 
-The empirical question is whether any of this helps out of sample. Using daily returns on a broad U.S. stock index representing a cap-weighted statistic quite similar to the S\&P500 from 1962 to 2025, we re-estimate all inputs using only data available before each of seven non-overlapping five-year test windows between 1990 and 2024~\cite{crsp_index}. We then run each strategy with daily rebalancing and compare them by the certainty-equivalent growth rate of terminal wealth, for multiple levels of risk aversion. Because the data does not pin down how uncertain the investor should be about the drift, we also test a range of prior uncertainty levels as a robustness check. The results show where learning helps, where it makes no difference, and how much we can conclude from only seven test windows. \\
+The method works well here for four reasons. First, CRRA utility makes the problem scale with wealth, so wealth factors out of the value function and one fewer variable remains. Second, the investor can observe wealth and compute the current drift estimate from prices. These two quantities give us all the state variables we need, since the conditional variance of the drift is a known function of time. Third, the linear and Gaussian structure means the value function takes an exponential-quadratic form, which reduces the HJB equation to a small system of ordinary differential equations. These have explicit solutions in the Brennan case and in the Ornstein-Uhlenbeck case. Fourth, the best stock holding at each moment comes from maximizing a concave quadratic, so it has a unique closed-form answer. As with any HJB derivation, the result is a candidate that must be verified to confirm it is truly optimal. \\
+
+The empirical question is whether any of this helps out of sample. We compare the strategies over seven non-overlapping five-year windows from 1990 to 2024. Before each window, we use all available daily data going back to 1962 to estimate the drift, volatility and risk-free rate. The risky asset is the CRSP value-weighted index of the S\&P~500 universe~\cite{crsp_index}. We rebalance daily and compare annualized certainty-equivalent growth at three levels of risk aversion. We also vary the uncertainty we assume about the drift to see how much the results depend on that choice. The results show where learning helps, where it makes no difference, and how much we can conclude from the seven test windows.
 
 \section{What Is Optimal Control?}\label{sec:oc}
 
@@ -64,7 +69,7 @@ x(0) &= x_0 .
 
 \subsection{The Dynamic Programming Approach}
 
-The central idea is the \emph{principle of optimality}: the best plan from today onward is the best choice today combined with acting optimally afterward. To make this precise, fix any $S \in [0,T]$ and split both the minimization and the integral at $S$:
+The central idea is Bellman's \emph{principle of optimality}~\cite{bellman1957}: the best plan from today onward is the best choice today combined with acting optimally afterward. To make this precise, fix any $S \in [0,T]$ and split both the minimization and the integral at $S$:
 \[
 \min_{u_{[0,T]}} \Big[ \int_0^T f\, dt + g(x(T)) \Big]
 = \min_{u_{[0,S]}} \min_{u_{[S,T]}} \Big[ \int_0^S f\, dt + \int_S^T f\, dt + g(x(T)) \Big].
@@ -89,7 +94,7 @@ and, starting from an arbitrary time $t_0$ with a short horizon $S = t_0 + h$, t
 \begin{equation}\label{eq:dpp-det}
 V\big(t_0, x(t_0)\big) = \min_{u_{[t_0, t_0+h]}} \left( \int_{t_0}^{t_0+h} f\big(t, x(t), u(t)\big)\, dt + V\big(t_0 + h, x(t_0+h)\big) \right).
 \end{equation}
-This replaces one global optimization over a whole function $u_{[0,T]}$ with a recursion: choose the control over a short interval, then pay the value function at the end of it. Letting $h \to 0$ turns the recursion into a differential equation, which is the subject of the next subsection.
+The control we choose over $[t_0,t_0+h]$ determines both the cost over that interval and the state we reach at its end. The value function at that state gives the minimum remaining cost. Letting $h \to 0$ turns the recursion into a differential equation, which is the subject of the next subsection.
 
 \subsection{The Hamilton--Jacobi--Bellman (HJB) Equation}
 
@@ -100,7 +105,7 @@ Fix $t_0$ and expand $V(t_0+h, x(t_0+h))$ in a Taylor series around $(t_0, x(t_0
 V\big(t_0+h, x(t_0+h)\big) &= V\big(t_0, x(t_0)\big) + h\, \frac{\partial V}{\partial t} + \big(x(t_0+h) - x(t_0)\big) \frac{\partial V}{\partial x} \\
 &\quad + \frac{1}{2} h^2 \frac{\partial^2 V}{\partial t^2} + h\big(x(t_0+h) - x(t_0)\big)\frac{\partial^2 V}{\partial t\, \partial x} + \frac{1}{2}\big(x(t_0+h) - x(t_0)\big)^2 \frac{\partial^2 V}{\partial x^2} + \dots,
 \end{align*}
-with all derivatives evaluated at $(t_0, x(t_0))$. Since $x$ is differentiable,
+with all derivatives evaluated at $(t_0, x(t_0))$. Assuming $x$ has a locally bounded second derivative,
 \[
 x(t_0+h) - x(t_0) = h\, b\big(t_0, x(t_0), u(t_0)\big) + O(h^2),
 \]
@@ -211,7 +216,7 @@ u^*(t) = -x_0\,\frac{2\sinh(T-t) + \cosh(T-t)}{2\cosh T + \sinh T}.
 
 \subsubsection*{What carries over to the stochastic problem}
 
-Three features of this section recur throughout the project. First, the dynamic programming principle reduces a problem over whole control paths to a pointwise problem over a single control value. Second, a quadratic (or power-type) guess for $V$ reduces the PDE to ordinary differential equations, with Riccati equations appearing naturally. Third, the HJB equation only produces a candidate, which must be verified. What changes in the next section is the expansion step: with a Wiener process in the state dynamics, a first-order Taylor expansion is no longer enough, and It\^o's formula adds a second-order term $\tfrac12\sigma^2 V_{xx}$ to the HJB equation. \\
+Three features of this section recur throughout the project. First, the dynamic programming principle reduces a problem over whole control paths to a pointwise problem over a single control value. Second, a quadratic (or power-type) guess for $V$ reduces the PDE to ordinary differential equations, with Riccati equations appearing naturally. Third, the HJB equation only produces a candidate, which must be verified. What changes in the next section is the expansion step: with a Wiener process in the state dynamics, a first-order Taylor expansion is no longer enough, and It\^o's formula adds a second-order term $\tfrac12\sigma^2 V_{xx}$ to the HJB equation.
 
 \section{What Is Stochastic Optimal Control?}\label{sec:soc}
 
@@ -268,7 +273,7 @@ This is the stochastic version of the statement in Section 2 that the remaining 
 J(s, x \mid u_{[s,T]}) \coloneqq \mathbb{E}\left[ \int_s^T f(t, X_t, u_t)\, dt + g(X_T) \,\Big|\, X_s = x \right], \qquad
 V(s, x) \coloneqq \min_{u_{[s,T]}} J(s, x \mid u_{[s,T]}),
 \]
-where $dX_t = b\, dt + \sigma\, dW_t$ with $X_s = x$. The chain of equalities above then says $V(0,x_0) = \min_{u_{[0,S]}} \mathbb{E}\big[ \int_0^S f\, dt + V(S, X_S) \big]$, and taking an arbitrary start $t_0$ with $S = t_0 + h$ gives the stochastic \textit{dynamic programming principle}:
+where $dX_t = b\, dt + \sigma\, dW_t$ with $X_s = x$. The chain of equalities above then says $V(0,x_0) = \min_{u_{[0,S]}} \mathbb{E}\big[ \int_0^S f\, dt + V(S, X_S) \big]$, and taking an arbitrary start $t_0$ with $S = t_0 + h$ gives the stochastic \textit{dynamic programming principle}~\cite[Thm.~3.3.1]{pham2009}:
 \begin{equation}\label{eq:dpp-sto}
 V(t_0, x_0) = \min_{u_{[t_0, t_0+h]}} \mathbb{E}\left[ \int_{t_0}^{t_0+h} f(t, X_t, u_t)\, dt + V(t_0+h, X_{t_0+h}) \,\Big|\, X_{t_0} = x_0 \right].
 \end{equation}
@@ -278,7 +283,7 @@ This is identical to \eqref{eq:dpp-det} except for the expectation and the condi
 
 \subsubsection*{It\^o expansion of $V$}
 
-In the deterministic case a first-order Taylor expansion sufficed, because $(x(t_0+h) - x(t_0))^2 = O(h^2)$. With a Wiener process this fails: $dW_t$ is of order $\sqrt{dt}$, so $(dW_t)^2$ is of order $dt$ and the second-order term survives. For a smooth function $\varphi(t, X_t)$, It\^o's formula reads
+In the deterministic case a first-order Taylor expansion sufficed, because $(x(t_0+h) - x(t_0))^2 = O(h^2)$. With a Wiener process this fails: $dW_t$ is of order $\sqrt{dt}$, so $(dW_t)^2$ is of order $dt$ and the second-order term survives. For a smooth function $\varphi(t, X_t)$, It\^o's formula~\cite[Sec.~1.2.3]{pham2009} reads
 \[
 d\varphi(t, X_t) = \frac{\partial \varphi}{\partial t}\, dt + \frac{\partial \varphi}{\partial x}\, dX_t + \frac{1}{2}\frac{\partial^2 \varphi}{\partial x^2}\, (dX_t)^2,
 \]
@@ -330,11 +335,11 @@ and the cross term $\sigma_X \sigma_m\, V_{xm}$ is nonzero because both componen
 
 \subsubsection*{Verification}
 
-The derivation again produces only a necessary condition. The verification argument of Section \ref{sec:oc} carries over with It\^o's formula in place of the chain rule. Let $w$ be a smooth solution of \eqref{eq:hjb-sto} with $w(T,x) = g(x)$, and let $u$ be any admissible control with state $X$. Applying It\^o's formula to $w(s, X_s)$ and using the HJB inequality $w_t + b\,w_x + \tfrac12\sigma^2 w_{xx} + f \ge 0$ (the minimum is at most the value at $u_s$),
+The derivation again produces only a necessary condition. The verification argument of Section~\ref{sec:oc} carries over with It\^o's formula in place of the chain rule~\cite[Thm.~3.5.2]{pham2009}. Let $w$ be a smooth solution of \eqref{eq:hjb-sto} with $w(T,x) = g(x)$, and let $u$ be any admissible control with state $X$. Applying It\^o's formula to $w(s, X_s)$ and using the HJB inequality $w_t + b\,w_x + \tfrac12\sigma^2 w_{xx} + f \ge 0$ (the minimum is at most the value at $u_s$),
 \[
 w(T, X_T) - w(t,x) = \int_t^T \left( w_t + b\,w_x + \tfrac12\sigma^2 w_{xx} \right) ds + \int_t^T \sigma\, w_x\, dW_s \ \ge\ -\int_t^T f\, ds + \int_t^T \sigma\, w_x\, dW_s .
 \]
-Taking conditional expectations kills the stochastic integral (when it is a true martingale, e.g.\ under suitable integrability or by a localization argument), and $w(T,\cdot) = g$ gives $w(t,x) \le J(t,x \mid u)$ for every control. For the minimizing feedback the inequality is an equality, so $w = V$ and the feedback control is optimal.
+Assume that the costs are integrable and that the stochastic integral is a true martingale for every admissible control. Its conditional expectation is then zero, and $w(T,\cdot) = g$ gives $w(t,x) \le J(t,x \mid u)$ for every control. For the minimizing feedback the inequality is an equality, so $w = V$ and the feedback control is optimal.
 
 \subsubsection*{Similarities and differences with the deterministic case}
 
@@ -355,11 +360,11 @@ Optimality & Necessary condition; needs verification & Same; verification uses I
 \end{center}
 
 \medskip
-The structure of the derivation is identical in the two cases: split at an intermediate time, define the value function, expand it over a short interval, and let the interval shrink. The new term $\tfrac12\sigma^2 V_{xx}$ has a financial meaning in the portfolio problems that follow: because $V$ is concave in wealth, $V_{xx} < 0$, and the term penalizes volatility of the portfolio. This is how risk aversion enters the optimal weight in Sections \ref{sec:merton}--\ref{sec:ou}. \\
+The structure of the derivation is identical in the two cases: split at an intermediate time, define the value function, expand it over a short interval, and let the interval shrink. The new term $\tfrac12\sigma^2 V_{xx}$ has a financial meaning in the portfolio problems that follow: because $V$ is concave in wealth, $V_{xx} < 0$, and the term penalizes volatility of the portfolio. This is how risk aversion enters the optimal weight in Sections \ref{sec:merton}--\ref{sec:ou}.
 
 \section{Merton's Problem}\label{sec:merton}
 
-Merton's problem is the first application of the stochastic HJB equation of Section \ref{sec:soc}. An investor with CRRA utility continuously splits wealth between a risk-free bond and a risky stock and wishes to maximize the expected utility of terminal wealth\cite{merton1969}. The main work is (i) translating the portfolio problem into the standard form $dX_t = b\,dt + \sigma\,dW_t$ with a single control, by passing from holdings to portfolio weights, and (ii) maximizing the Hamiltonian over that control. This is the setting of Chapter 25 of Bj\"ork\cite{bjork2019}.
+Merton's problem is the first application of the stochastic HJB equation of Section \ref{sec:soc}. An investor with CRRA utility continuously splits wealth between a risk-free bond and a risky stock and wishes to maximize the expected utility of terminal wealth~\cite[Sec.~3.6.1]{pham2009}. The main work is (i) translating the portfolio problem into the standard form $dX_t = b\,dt + \sigma\,dW_t$ with a single control, by passing from holdings to portfolio weights, and (ii) maximizing the Hamiltonian over that control. The resulting stock weight agrees with Merton's CRRA rule~\cite[eq.~(25), p.~250]{merton1969}. See also Bj\"ork~\cite[Chs.~25--26]{bjork2019}.
 
 \subsection{Market Model and Utility}
 
@@ -367,7 +372,7 @@ Merton's problem is the first application of the stochastic HJB equation of Sect
 \[
 u(x) = \frac{1}{\gamma}\, x^{\gamma}, \qquad x > 0, \qquad \gamma < 1, \quad \gamma \neq 0,
 \]
-so the coefficient of relative risk aversion is $1 - \gamma$. Smaller (more negative) values of $\gamma$ correspond to greater risk aversion: for example $\gamma = 0.5$, $\gamma = -1$, and $\gamma = -4$ have relative risk aversion $0.5$, $2$, and $5$, respectively. The restriction $\gamma < 1$ makes $u$ strictly concave, and $\gamma \to 0$ corresponds to log utility. For $\gamma < 0$ the utility is negative but still increasing and concave, and all formulas below hold unchanged. The backtests in Section~\ref{sec:backtest} use $\gamma \in \{0.5, -1, -4\}$. To avoid a clash of notation, the utility is written $u(\cdot)$ and the control is always called $w$.
+so the coefficient of relative risk aversion is $1 - \gamma$. Smaller (more negative) values of $\gamma$ correspond to greater risk aversion: for example $\gamma = 0.5$, $\gamma = -1$, and $\gamma = -4$ have relative risk aversion $0.5$, $2$, and $5$, respectively. The restriction $\gamma < 1$ makes $u$ strictly concave, and subtracting the constant $1/\gamma$ gives $(x^\gamma-1)/\gamma \to \log x$ as $\gamma \to 0$. For $\gamma < 0$ the utility is negative but still increasing and concave, and all formulas below hold unchanged. The backtests in Section~\ref{sec:backtest} use $\gamma \in \{0.5, -1, -4\}$. To avoid a clash of notation, the utility is written $u(\cdot)$ and the control is always called $w$.
 
 \medskip
 \noindent \textbf{Market.} There are two assets, a risk-free bond $B_t$ and a risky stock $S_t$, with dynamics under the real-world measure
@@ -385,7 +390,7 @@ d\big(h_t^B B_t + h_t^S S_t\big) = h_t^B\, dB_t + h_t^S\, dS_t .
 \[
 \max_{h^B,\, h^S} \mathbb{E}\big[ u(X_T) \big] \qquad \text{subject to} \qquad h_0^B B_0 + h_0^S S_0 = x_0 \ \text{ and self-financing.}
 \]
-This has two controls, which is not yet the form of Section 3. We reduce it to one.
+If we invest a fraction $w_t$ of wealth in the stock, the fraction in the bond is $1-w_t$. We can therefore describe the portfolio with a single control.
 
 \subsection{Reformulation in Terms of Weights}
 
@@ -486,7 +491,7 @@ a geometric Brownian motion, so $X_t > 0$ for all $t$ whenever $x_0 > 0$, consis
 
 \section{The Brennan Problem and the Kalman Filter}\label{sec:brennan}
 
-Merton's weight \eqref{eq:merton-weight} is proportional to the excess return $\mu - r$, which is the quantity that is hardest to estimate from data. Brennan\cite{brennan1998} treats the drift as unknown and lets the investor learn it from prices. This section sets up the problem, states the Kalman filter\cite{liptserShiryaevII2001} that turns the partially observed problem into a fully observed one, and solves the resulting HJB equation in closed form. The structure of the solution is the same as in Section~\ref{sec:merton}: a power-utility ansatz removes wealth from the PDE, and an exponential-quadratic ansatz reduces what remains to ordinary differential equations.
+Merton's weight \eqref{eq:merton-weight} is proportional to the excess return $\mu - r$, which is the quantity that is hardest to estimate from data. Brennan~\cite{brennan1998} treats the drift as unknown and lets the investor learn it from prices. This section sets up the problem, states the continuous-time Kalman--Bucy filter~\cite{kalmanBucy1961} that turns the partially observed problem into a fully observed one, and solves the resulting HJB equation in closed form. The structure of the solution is the same as in Section~\ref{sec:merton}: a power-utility ansatz removes wealth from the PDE, and an exponential-quadratic ansatz reduces what remains to ordinary differential equations.
 
 \subsection{The Brennan Problem}
 
@@ -521,7 +526,7 @@ but now $w_t$ must be adapted to $\mathcal{F}_t^S$, and neither $\mu$ nor $W$ is
 d\theta_t &= \big[ a_0(t) + a_1(t)\,\theta_t + a_2(t)\,\xi_t \big]dt + b_1(t)\, dW^{(1)}_t + b_2(t)\, dW^{(2)}_t, \\
 d\xi_t &= \big[ \bar a_0(t) + \bar a_1(t)\,\theta_t + \bar a_2(t)\,\xi_t \big]dt + \bar b_1(t)\, dW^{(1)}_t + \bar b_2(t)\, dW^{(2)}_t,
 \end{align*}
-with deterministic coefficients.\cite{liptserShiryaevII2001} (In general $\theta, \xi$ can be vector valued; here they are scalars. Bars distinguish the observation coefficients from the hidden ones. The notation differs slightly from Liptser and Shiryaev's capital letters, to avoid clashing with the functions $A(t), B(t)$ used below.) Introduce the shorthand
+with deterministic coefficients. The filtering equations below are a special case of Theorem~12.7 in Liptser and Shiryaev~\cite[p.~36]{liptserShiryaevII2001}. (In general $\theta, \xi$ can be vector valued; here they are scalars. Bars distinguish the observation coefficients from the hidden ones. The notation differs slightly from Liptser and Shiryaev's capital letters, to avoid clashing with the functions $A(t), B(t)$ used below.) Introduce the shorthand
 \[
 b\circ b = b_1b_1^{T} + b_2b_2^{T}, \qquad b\circ\bar b = b_1\bar b_1^{T} + b_2\bar b_2^{T}, \qquad \bar b\circ\bar b = \bar b_1\bar b_1^{T} + \bar b_2\bar b_2^{T},
 \]
@@ -536,8 +541,8 @@ and assume $\bar b\circ\bar b$ is invertible. Define the conditional mean and co
 \begin{align*}
 d\lambda_t &= \big[ a_0 + a_1\lambda_t + a_2\xi_t \big]dt + \Big[ b\circ\bar b + \Gamma_t \bar a_1^{T} \Big] (\bar b\circ\bar b)^{-1} \Big[ d\xi_t - \big( \bar a_0 + \bar a_1\lambda_t + \bar a_2\xi_t \big)dt \Big], \\[0.5em]
 \frac{d\Gamma_t}{dt} &= a_1\Gamma_t + \Gamma_t a_1^{T} + b\circ b - \Big[ b\circ\bar b + \Gamma_t \bar a_1^{T} \Big] (\bar b\circ\bar b)^{-1} \Big[ b\circ\bar b + \Gamma_t \bar a_1^{T} \Big]^{T}, \\[0.5em]
-\lambda_0 &= \mathbb{E}[\theta_0] + \operatorname{Cov}(\theta_0, \xi_0)\operatorname{Cov}^{-1}(\xi_0, \xi_0)\big( \xi_0 - \mathbb{E}[\xi_0] \big), \\
-\Gamma_0 &= \operatorname{Cov}(\theta_0, \theta_0) - \operatorname{Cov}(\theta_0, \xi_0)\operatorname{Cov}^{-1}(\xi_0, \xi_0)\operatorname{Cov}^{T}(\theta_0, \xi_0).
+\lambda_0 &= \mathbb{E}[\theta_0 \mid \xi_0], \\
+\Gamma_0 &= \operatorname{Var}(\theta_0 \mid \xi_0).
 \end{align*}
 
 \noindent \textbf{How to read the filter.}
@@ -546,7 +551,7 @@ d\lambda_t &= \big[ a_0 + a_1\lambda_t + a_2\xi_t \big]dt + \Big[ b\circ\bar b +
 \item The bracket $d\xi_t - ( \bar a_0 + \bar a_1\lambda_t + \bar a_2\xi_t )\,dt$ is the \textit{innovation}: the observed increment minus what the investor expected to see given the current estimate. It is the only new information arriving at time $t$.
 \item The factor $[\,b\circ\bar b + \Gamma_t\bar a_1^T\,](\bar b\circ\bar b)^{-1}$ is the \textit{gain}. A larger conditional variance $\Gamma_t$ (more uncertainty) means a larger reaction to the innovation.
 \item The equation for $\Gamma_t$ does not involve the observations, so $\Gamma_t$ is a deterministic function of time that can be computed in advance.
-\item The initial conditions are the standard Gaussian conditioning (regression) formulas.
+\item If $\xi_0$ is a known constant, then $\lambda_0 = \mathbb{E}[\theta_0]$ and $\Gamma_0 = \operatorname{Var}(\theta_0)$.
 \end{enumerate}
 
 \subsubsection*{Matching variables: Brennan's problem}
@@ -607,7 +612,7 @@ To see that this is legitimate, start from $dS_t = \mu S_t\,dt + \sigma S_t\,dW_
 \begin{align*}
 dS_t &= m_t S_t\, dt + S_t\big( (\mu - m_t)\,dt + \sigma\, dW_t \big) = m_t S_t\, dt + \sigma S_t\, dI_t .
 \end{align*}
-With respect to the investor's filtration the stock therefore looks like a stock with \emph{known} drift $m_t$ driven by the process $I_t$. This $I_t$ is a Wiener process with respect to $\mathcal{F}_t^S$ by \textit{L\'evy's characterization}\cite{liptserShiryaevI2001}: it is a continuous $\mathcal{F}^S$-martingale, because $\mathbb{E}[\mu - m_t \mid \mathcal{F}_t^S] = 0$ means that $\sigma\,dI_t = (\mu - m_t)\,dt + \sigma\,dW_t$ has no drift given the observations, and $(dI_t)^2 = dt$.
+With respect to the investor's filtration the stock therefore looks like a stock with \emph{known} drift $m_t$ driven by the process $I_t$. This $I_t$ is a Wiener process with respect to $\mathcal{F}_t^S$ by \textit{L\'evy's characterization}~\cite{liptserShiryaevI2001}: it is a continuous $\mathcal{F}^S$-martingale, because $\mathbb{E}[\mu - m_t \mid \mathcal{F}_t^S] = 0$ means that $\sigma\,dI_t = (\mu - m_t)\,dt + \sigma\,dW_t$ has no drift given the observations, and $(dI_t)^2 = dt$.
 
 In terms of $I_t$ the filter for the mean becomes
 \[
@@ -622,7 +627,7 @@ We now have a fully observed Merton-type problem with state $(X_t, m_t)$, driven
 dX_t &= X_t\big[ r + w_t(m_t - r) \big]dt + \sigma w_t X_t\, dI_t, \\
 dm_t &= \frac{v_t}{\sigma}\, dI_t, \qquad v_t \text{ deterministic, given by \eqref{eq:brennan-vt}}.
 \end{align*}
-The process $v_t$ is deterministic, so it is not a state variable. In vector form, with drift $\big( X_t[r + w_t(m_t - r)],\ 0 \big)^T$ and diffusion $\big( \sigma w_t X_t,\ v_t/\sigma \big)^T$ against $dI_t$. The second component of the drift is $0$ because $m_t$ is a martingale in Brennan's model.
+Since $v_t$ is a known function of time, we only need to keep track of $X_t$ and $m_t$. The estimate $m_t$ has zero drift because it is a martingale. The same innovation $dI_t$ drives both wealth and the estimate. This is why the HJB equation below contains a mixed derivative $V_{xm}$.
 
 \subsubsection*{The HJB equation}
 
@@ -676,7 +681,7 @@ which is the same completing-the-square computation as in Section~\ref{sec:merto
 \begin{equation}\label{eq:brennan-feedback}
 w^{*}_t = -\frac{\mathcal{B}}{2\mathcal{A}} = \frac{(m_t - r) + \dfrac{\phi_m}{\phi}\,v_t}{(1 - \gamma)\,\sigma^2}.
 \end{equation}
-The first term is the Merton fraction evaluated at the current estimate $m_t$. The second is a \textit{hedging-of-estimation-risk} correction, driven by the sensitivity $\phi_m/\phi$ of the value function to the estimate. It vanishes if $\phi$ does not depend on $m$. Note that this is the formula that Brennan solved for in his paper without further reducing by solving the PDEs for a closed form solution, which we will do below.\cite{brennan1998}
+The first term is the Merton fraction evaluated at the current estimate $m_t$. The second term adjusts the portfolio for estimation risk. This hedging correction depends on how sensitive the value function is to the drift estimate, as measured by $\phi_m/\phi$. It vanishes if $\phi$ does not depend on $m$. Brennan~\cite[p.~300]{brennan1998} gives this feedback rule in equation~(9) and uses a finite-difference approximation for his numerical examples. We solve the reduced HJB equation in closed form below.
 
 \medskip
 \noindent \textbf{The equation for $\phi$.} Substituting the maximizer, the HJB equation becomes $0 = \mathcal{C} - \mathcal{B}^2/(4\mathcal{A}) = \mathcal{C} + \mathcal{B}^2/\big(2(1-\gamma)\sigma^2\phi\big)$. Expanding $\mathcal{B}^2/\phi = \phi(m-r)^2 + 2(m-r)v_t\phi_m + v_t^2\phi_m^2/\phi$ and grouping by derivative of $\phi$,
@@ -727,7 +732,7 @@ k \coloneqq \frac{1}{(1-\gamma)\sigma^2}, \qquad g \coloneqq \gamma k = \frac{\g
 Then $B' = -\frac{\gamma k}{2} - 2\gamma k\,v_tB - 2k\,v_t^2B^2$, $A' = -\gamma r - \frac{v_t^2}{\sigma^2}B$, and $v_t' = -v_t^2/\sigma^2$.
 
 \medskip
-\noindent \textbf{Step 1: a substitution that linearizes the Riccati equation.} The equation for $B$ has a time-varying coefficient $v_t$, but it becomes trivial after the right change of variables. The quantity that will multiply $(m-r)$ in the optimal weight is $Q_t \coloneqq 1 + 2v_tB_t$, so we work with it. Using $v' = -v^2/\sigma^2$ and $vB = \tfrac12(Q-1)$,
+\noindent \textbf{Step 1: a substitution that linearizes the Riccati equation.} The coefficient $v_t$ in the equation for $B$ changes over time. To simplify the equation, we work with $Q_t \coloneqq 1 + 2v_tB_t$, the factor that multiplies $(m-r)$ in the numerator of the optimal weight. Using $v' = -v^2/\sigma^2$ and $vB = \tfrac12(Q-1)$,
 \begin{align*}
 Q' &= 2v'B + 2vB' = -\frac{2v}{\sigma^2}(vB) - \gamma k v - 4\gamma k v\,(vB) - 4k v\,(vB)^2 \\
 &= -(1-\gamma)k v\,(Q-1) - \gamma k v - 2\gamma k v\,(Q-1) - k v\,(Q-1)^2 \\
@@ -798,7 +803,7 @@ which is exactly the Merton function of Section~\ref{sec:merton} with $m = \mu$.
 \begin{equation}\label{eq:brennan-weight}
 \boxed{\ w^{*}_t = \frac{(m_t - r)\big( 1 + 2B(t)\, v_t \big)}{(1 - \gamma)\sigma^2} = \frac{m_t - r}{(1 - \gamma)\sigma^2 - \gamma\, v_t\,(T - t)}, \qquad v_t = \frac{v_0\sigma^2}{\sigma^2 + v_0 t}\ }
 \end{equation}
-
+Longo and Mainini~\cite{longoMainini2018} obtain an equivalent portfolio weight for a Gaussian prior on the market price of risk $(\mu-r)/\sigma$.
 \subsubsection*{Interpretation}
 
 \begin{enumerate}
@@ -813,11 +818,11 @@ For $\gamma < 0$ (the empirically relevant case, with relative risk aversion abo
 \item \textbf{Verification.} As in Sections~\ref{sec:oc}--\ref{sec:merton}, the HJB equation produces a candidate. Here we have an explicit smooth solution of the HJB equation with the correct terminal condition, and the verification argument of Section~\ref{sec:soc} then identifies $V$ as the value function and $w^*$ as optimal, subject to the usual integrability conditions (and, for $\gamma > 0$, the validity condition above).
 \end{enumerate}
 
-The weight \eqref{eq:brennan-weight}, with $m_t$ computed from \eqref{eq:brennan-mt}, is the Brennan strategy used in the backtest of Section~\ref{sec:backtest}. Section~\ref{sec:ou} repeats the same method for a drift that is itself a mean-reverting random process. \\
+The weight \eqref{eq:brennan-weight}, with $m_t$ computed from \eqref{eq:brennan-mt}, is the Brennan strategy used in the backtest of Section~\ref{sec:backtest}. Section~\ref{sec:ou} repeats the same method for a drift that is itself a mean-reverting random process.
 
 \section{The Ornstein--Uhlenbeck Process}\label{sec:ou}
 
-In Brennan's model of Section~\ref{sec:brennan} the drift is a fixed number that is initially unknown, so learning eventually removes all uncertainty. Here we relax this by letting the drift be a mean-reverting random process, an Ornstein--Uhlenbeck (OU) process, so that the investor's uncertainty never disappears\cite{fouque2015}. The Kalman filter still applies, wealth has the same dynamics in terms of the innovation process, and the HJB equation is solved by the same method. The extra drift term in the filter forces a linear term in the exponent of the ansatz, and the matching of coefficients produces a triangular system of three ODEs instead of two.
+In Brennan's model of Section~\ref{sec:brennan} the drift is a fixed number that is initially unknown, so learning eventually removes all uncertainty. Here we let the unobserved drift follow an Ornstein--Uhlenbeck (OU) process. Fouque, Papanicolaou and Sircar~\cite{fouque2015} study this filtering and portfolio problem in the case of fast mean reversion. The Kalman filter still applies, wealth has the same dynamics in terms of the innovation process, and the HJB equation is solved by the same method. The extra drift term in the filter forces a linear term in the exponent of the ansatz, and the matching of coefficients produces a triangular system of three ODEs instead of two.
 
 \subsection{The Model and the Filter}
 
@@ -845,7 +850,7 @@ dm_t &= \big[ \kappa\bar\mu - \kappa m_t \big]dt + \frac{v_t}{\sigma^2}\Big[ dL_
 using $dL_t + \frac{\sigma^2}{2}\,dt = dS_t/S_t$. The Brennan filter is recovered for $\kappa = \eta = 0$.
 
 \medskip
-\noindent \textbf{Long-run behavior of $v_t$.} In Brennan's model $v_t \to 0$. Here the hidden drift keeps moving ($\eta > 0$), so the investor can never learn it perfectly, and $v_t$ decreases to a positive constant. Setting $\dot v = 0$ gives $v^2 + 2\kappa\sigma^2 v - \eta^2\sigma^2 = 0$, whose positive root is
+\noindent \textbf{Long-run behavior of $v_t$.} In Brennan's model $v_t \to 0$. Here the hidden drift keeps moving ($\eta > 0$), so the investor can never learn it perfectly, and $v_t$ converges to a positive constant. Setting $\dot v = 0$ gives $v^2 + 2\kappa\sigma^2 v - \eta^2\sigma^2 = 0$, whose positive root is
 \[
 v_\infty = \sigma^2\left( \sqrt{\kappa^2 + \frac{\eta^2}{\sigma^2}} - \kappa \right).
 \]
@@ -868,7 +873,7 @@ As $t \to \infty$, $v_t \to a = v_\infty$.
 
 \subsection{The Innovation Process and the Fully Observed Problem}
 
-Define $dI_t \coloneqq \frac{1}{\sigma}\big[ \frac{dS_t}{S_t} - m_t\,dt \big]$ exactly as in Section~\ref{sec:brennan}. The argument there goes through unchanged: adding and subtracting $m_tS_t\,dt$ gives $dS_t = m_tS_t\,dt + \sigma S_t\,dI_t$, and $I_t$ is a Wiener process with respect to $\mathcal{F}_t^S$ by L\'evy's characterization\cite{liptserShiryaevI2001}, because $\mathbb{E}[\mu_t - m_t \mid \mathcal{F}_t^S] = 0$. The filter for the mean becomes
+Define $dI_t \coloneqq \frac{1}{\sigma}\big[ \frac{dS_t}{S_t} - m_t\,dt \big]$ exactly as in Section~\ref{sec:brennan}. The argument there goes through unchanged: adding and subtracting $m_tS_t\,dt$ gives $dS_t = m_tS_t\,dt + \sigma S_t\,dI_t$, and $I_t$ is a Wiener process with respect to $\mathcal{F}_t^S$ by L\'evy's characterization~\cite{liptserShiryaevI2001}, because $\mathbb{E}[\mu_t - m_t \mid \mathcal{F}_t^S] = 0$. The filter for the mean becomes
 \[
 dm_t = \kappa(\bar\mu - m_t)\,dt + \frac{v_t}{\sigma}\,dI_t,
 \]
@@ -939,7 +944,7 @@ with $\phi(m,T) = 1$. Compared with \eqref{eq:brennan-phi-pde}, the only new pie
 \[
 \phi(m,t) = e^{A(t) + B(t)\,y^2 + C(t)\,y}, \qquad A(T) = B(T) = C(T) = 0 .
 \]
-The linear term $C(t)\,y$ is needed because the mean-reversion term $\kappa(\bar\mu - m)$ is zero at $m = \bar\mu$, not at $m = r$, so it is not proportional to $y$. The derivatives are
+To see why we need $C(t)y$, suppose we tried the Brennan form with $C=0$. The mean-reversion term would then give $\kappa(\bar x-y)\phi_m/\phi = 2\kappa B(t)(\bar x y-y^2)$. When $\bar\mu\ne r$, the other terms in the HJB equation cannot cancel the term linear in $y$. For $\gamma<0$, a related exponential-quadratic solution for several risky assets appears in Brendle~\cite[eqs.~(22)--(25)]{brendle2006}. The derivatives are
 \begin{align*}
 \phi_t &= \big( A' + B'y^2 + C'y \big)\phi, \qquad \phi_m = \big( 2By + C \big)\phi, \\
 \phi_{mm} &= \big[ ( 2By + C )^2 + 2B \big]\phi, \qquad \frac{\phi_m^2}{\phi} = \big( 4B^2y^2 + 4BCy + C^2 \big)\phi .
@@ -964,7 +969,7 @@ This is a polynomial of degree two in $y$ that must vanish for every $m$, so the
 \begin{equation}\tag{3}
 0 = \frac{1}{2(1 - \gamma)\sigma^2} + \frac{B'}{\gamma} + \frac{2B\,v_t}{(1 - \gamma)\sigma^2} - \frac{2B\,\kappa}{\gamma} + \frac{2B^2v_t^2}{\gamma\sigma^2} + \frac{2B^2v_t^2}{(1 - \gamma)\sigma^2}.
 \end{equation}
-In (3) and (2) the last two terms combine, since $\frac{1}{\gamma} + \frac{1}{1-\gamma} = \frac{1}{\gamma(1-\gamma)}$. As a consistency check, $\kappa = 0$ and $C \equiv 0$ reduce (1) and (3) to Brennan's equations of Section~\ref{sec:brennan}.
+In (3) and (2) the last two terms combine, since $\frac{1}{\gamma} + \frac{1}{1-\gamma} = \frac{1}{\gamma(1-\gamma)}$. As a consistency check, $\kappa = \eta = 0$ and $C \equiv 0$ reduce (1) and (3) to Brennan's equations of Section~\ref{sec:brennan}.
 
 \medskip
 \noindent \textbf{The ODE system.} Multiplying (3) and (2) by $\gamma$ and solving for the derivatives, and solving (1) for $A'$ (using $\frac{\gamma}{2(1-\gamma)}\cdot\frac{C^2v_t^2}{\sigma^2}$ to combine the two $C^2$ terms), gives, all with terminal value $0$ at time $T$,
@@ -973,7 +978,7 @@ B' &= 2\kappa B - \frac{\gamma}{2(1 - \gamma)\sigma^2} - \frac{2\gamma\, v_t}{(1
 C' &= \Big[ \kappa - \frac{\gamma\, v_t}{(1 - \gamma)\sigma^2} - \frac{2 v_t^2}{(1 - \gamma)\sigma^2}\, B \Big] C - 2\kappa\bar x\, B, \label{eq:ou-C-ode}\\[0.3em]
 A' &= -\gamma r - \kappa\bar x\, C - \frac{v_t^2}{\sigma^2}\, B - \frac{v_t^2}{2(1 - \gamma)\sigma^2}\, C^2 . \label{eq:ou-A-ode}
 \end{align}
-Here $v_t$ is the known deterministic function \eqref{eq:ou-vt}. The system is triangular: $B$ solves a scalar Riccati equation by itself, then $C$ solves a linear ODE once $B$ is known, and $A$ follows by a single integration once $B$ and $C$ are known. Setting $\kappa = 0$ recovers Section~\ref{sec:brennan} with $C \equiv 0$. The method is therefore: solve for $B$, then $C$, then $A$; form $\phi$ and $V$; and finally insert $\phi_m/\phi = 2By + C$ in \eqref{eq:ou-feedback} to obtain $w^*$.
+Here $v_t$ is the known deterministic function \eqref{eq:ou-vt}. We first solve the Riccati equation for $B$. Once we know $B$, the equation for $C$ is linear. These two functions are enough to compute the stock weight, since only $\phi_m/\phi = 2By+C$ enters \eqref{eq:ou-feedback}. We need $A$ only for the value function, and we obtain it by integration. Setting $\kappa=\eta=0$ recovers Section~\ref{sec:brennan} with $C\equiv 0$.
 
 \subsection{Solving the System of ODEs}
 
@@ -1014,7 +1019,7 @@ since $\frac{1}{\sigma^2} - k = -g$. The variance $v_t$ has dropped out, and the
 For $\Delta > 0$ the right side factors as $\eta^2(U - U_+)(U - U_-)$ with $U_\pm = (\kappa \pm s)/\eta^2$ and $U_+U_- = g/\eta^2$. Separating variables,
 \[
 \frac{U - U_+}{U - U_-} = \frac{U_+}{U_-}\,e^{2s\tau}
-\quad \Longrightarrow \quad
+\Longrightarrow 
 U = \frac{g\,(e^{2s\tau} - 1)}{(\kappa + s)e^{2s\tau} + (s - \kappa)}
 = \boxed{\ U(\tau) = \frac{g\,\sinh(s\tau)}{s\cosh(s\tau) + \kappa\sinh(s\tau)} = \frac{g\sinh(s\tau)}{\Lambda(\tau)}\ }.
 \]
@@ -1022,7 +1027,14 @@ U = \frac{g\,(e^{2s\tau} - 1)}{(\kappa + s)e^{2s\tau} + (s - \kappa)}
 \[
 \eta^2U^2 - 2\kappa U + g = \frac{g}{\Lambda^2}\Big[ \eta^2 g\sinh^2(s\tau) + \Lambda^2 - 2\kappa\sinh(s\tau)\Lambda \Big] = \frac{g\, s^2\big( \cosh^2(s\tau) - \sinh^2(s\tau) \big)}{\Lambda^2} = \frac{g s^2}{\Lambda^2}. \ \checkmark
 \]
-\emph{Other cases.} If $\Delta < 0$, write $s = i\tilde s$ with $\tilde s = \sqrt{-\Delta}$: $U = \dfrac{g\sin(\tilde s\tau)}{\tilde s\cos(\tilde s\tau) + \kappa\sin(\tilde s\tau)}$. If $\Delta = 0$: $U = \dfrac{g\tau}{1 + \kappa\tau}$. If $\eta = 0$: $U = \dfrac{g}{2\kappa}\big( 1 - e^{-2\kappa\tau} \big)$, and if also $\kappa = 0$: $U = g\tau$, which recovers Step 1 of Section~\ref{sec:brennan}. For $0 < \gamma < 1$ we need $\Lambda > 0$ and $1 - vU > 0$ on $[0,T]$, otherwise the Riccati equation blows up. For $\gamma < 0$ we have $g < 0$, hence $\Delta > \kappa^2 > 0$, $s > \kappa$, $\Lambda > 0$, $U < 0$, and $1 - vU > 1$, so these conditions hold automatically.
+\emph{Other cases.} If $\Delta < 0$, write $s = i\tilde s$ with $\tilde s = \sqrt{-\Delta}$: $U = \dfrac{g\sin(\tilde s\tau)}{\tilde s\cos(\tilde s\tau) + \kappa\sin(\tilde s\tau)}$. If $\Delta = 0$: $U = \dfrac{g\tau}{1 + \kappa\tau}$. If $\eta = 0$: $U = \dfrac{g}{2\kappa}\big( 1 - e^{-2\kappa\tau} \big)$, and if also $\kappa = 0$: $U = g\tau$, which recovers Step 1 of Section~\ref{sec:brennan}. Write $D(\tau)=\Lambda(\tau)/s$ for $\Delta>0$. For $\Delta<0$ this ratio is
+\[
+D(\tau)=\cos(\tilde s\tau)+\frac{\kappa}{\tilde s}\sin(\tilde s\tau),
+\]
+and for $\Delta=0$ its limit is $D(\tau)=1+\kappa\tau$.
+We require $D(T-t)>0$ and $1-v_tU(T-t)>0$ for all $t\in[0,T]$.
+For $\gamma<0$ both conditions hold automatically since $D>0$ and $U\leq 0$.
+In the formulas below, use $s=i\tilde s$ when $\Delta<0$ and take the limit as $s\to 0$ when $\Delta=0$.
 
 Finally, since $U = 2BR$,
 \[
@@ -1092,7 +1104,7 @@ A(t) &= \Big( \gamma r + \frac{1+\gamma}{2}\kappa \Big)\tau - \frac{1-\gamma}{2}
 &\quad + \frac{\gamma}{4\delta}\left[ (\delta + \kappa)\ln\left| \frac{v_T - a}{v_t - a} \right| + (\delta - \kappa)\ln\frac{v_T + b}{v_t + b} \right] + I(\tau),
 \end{aligned}}
 \]
-where $R_t = 1 - v_tU(\tau)$ and $P_t = P(\tau)$. The function $A$ affects only the level of the value function, not the optimal weight.
+where $R_t = 1 - v_tU(\tau)$ and $P_t = P(\tau)$. If $v_0=a$, then $v_t=a$ throughout and the ratio $(v_T-a)/(v_t-a)$ is interpreted by continuity as $e^{-2\delta\tau}$, using \eqref{eq:ou-vt}. The function $A$ affects only the level of the value function, not the optimal weight.
 
 \medskip
 \noindent \textbf{Step 4: $\phi$, $V$, and the optimal weight.}
@@ -1115,15 +1127,15 @@ and $v_t$ from \eqref{eq:ou-vt}.
 
 \begin{enumerate}
 \item \textbf{Brennan limit} ($\kappa = \eta = 0$). Then $U = g\tau$, $P = 0$, and $(1-\gamma)\sigma^2(1 - vU) = (1-\gamma)\sigma^2 - \gamma v_t\tau$, so $w^*_t = \dfrac{m_t - r}{(1-\gamma)\sigma^2 - \gamma v_t (T-t)}$, which is \eqref{eq:brennan-weight}.
-\item \textbf{Mean-reversion hedging demand.} The new term $v_tP$ in the numerator is proportional to $\bar\mu - r$ and vanishes when $\kappa = 0$ or $\bar\mu = r$. Because $U$ has the sign of $g$, which is the sign of $\gamma$, $P$ has the sign of $\gamma\,(\bar\mu - r)$. For $0 < \gamma < 1$ and $\bar\mu > r$ the investor tilts toward the stock, since the drift is expected to be pulled back up toward $\bar\mu$. For $\gamma < 0$ the sign reverses and the term reduces the weight, in line with the extra caution of the Brennan correction.
+\item \textbf{Mean-reversion hedging demand.} The new term $v_tP$ in the numerator is proportional to $\bar\mu - r$ and vanishes when $\kappa = 0$ or $\bar\mu = r$. Because $U$ has the sign of $g$, which is the sign of $\gamma$, $P$ has the sign of $\gamma\,(\bar\mu - r)$. For $0 < \gamma < 1$ and $\bar\mu > r$, this term raises the stock weight for $t<T$. For $\gamma < 0$ the sign reverses and the term reduces the weight, in line with the extra caution of the Brennan correction.
 \item \textbf{The denominator.} The factor $1 - v_tU$ is where learning (through $v_t$) and mean reversion (through $s$ and $\Lambda$) interact. For $\gamma < 0$ it exceeds $1$ and shrinks the weight, as in Brennan's model, but the shrinkage is smaller, because a shock to the filtered drift fades and so matters for a shorter part of the horizon. As $\kappa \to \infty$, $U \to 0$ and the weight tends to the Merton weight evaluated at $m_t$.
 \item \textbf{Learning never switches off.} Unlike Brennan's problem, $v_t \to v_\infty > 0$, because the drift keeps moving.
-\item \textbf{Validity.} For $0 < \gamma < 1$ the solution requires $\Lambda > 0$ and $1 - v_tU > 0$ on $[0,T]$, and the Riccati equation can blow up otherwise. For $\gamma < 0$ these conditions hold automatically, as shown in Step 1.
-\item \textbf{Numerical checks.} We checked two things numerically. First, with $\kappa, \eta \to 0$ the numerical solution of the ODE system reproduces the Brennan weight to within $10^{-8}$ for $\gamma = 0.5, -1, -4$. Second, we simulated 60{,}000 paths of a true OU drift ($\sigma = 15\%$, $r = 3\%$, $\bar\mu = 10\%$, $\kappa = 0.5$, stationary SD $5\%$, $\gamma = -1$, $T = 5$) and ran the filter on the simulated prices. The certainty equivalent per \$1 is $1.4935$ for the formula \eqref{eq:ou-weight}, against $1.4853$ and $1.4871$ when the risky weight is scaled by $0.85$ and $1.15$, and $1.4737$ for the constant Merton weight. The formula is therefore the maximizer among these. The same pattern holds for $\gamma = -4$ ($1.2749$ against $1.2727$, $1.2726$, and $1.2634$).
+\item \textbf{Validity.} The two positivity conditions in Step 1 hold automatically for $\gamma<0$. For $0<\gamma<1$ we check them over the full investment horizon.
+\item \textbf{Numerical checks.} We checked two things numerically. First, with $\kappa, \eta \to 0$ the numerical solution of the ODE system reproduces the Brennan weight to within $10^{-8}$ for $\gamma = 0.5, -1, -4$. Second, we simulated 60{,}000 paths of a true OU drift ($\sigma = 15\%$, $r = 3\%$, $\bar\mu = 10\%$, $\kappa = 0.5$, stationary SD $5\%$, $\gamma = -1$, $T = 5$) and ran the filter on the simulated prices. The certainty equivalent per \$1 is $1.4935$ for the formula \eqref{eq:ou-weight}, against $1.4853$ and $1.4871$ when the risky weight is scaled by $0.85$ and $1.15$, and $1.4737$ for the constant Merton weight. The formula gave the highest simulated certainty equivalent among the four strategies tested. The same pattern holds for $\gamma = -4$ ($1.2749$ against $1.2727$, $1.2726$, and $1.2634$).
 \item \textbf{Verification.} As in the previous sections, the HJB equation produces a candidate. The explicit smooth solution above, together with the verification argument of Section~\ref{sec:soc}, identifies $V$ as the value function and $w^*$ as optimal, subject to the usual integrability conditions.
 \end{enumerate}
 
-The weight \eqref{eq:ou-weight} is the OU strategy used in the backtest of Section~\ref{sec:backtest}. The parameters $\kappa$ and $\eta$ cannot be estimated from return data, so they are treated as hyperparameters there. \\
+The weight \eqref{eq:ou-weight} is the OU strategy used in the backtest of Section~\ref{sec:backtest}. The parameters $\kappa$ and $\eta$ cannot be estimated reliably by our moment method in these samples, so they are treated as hyperparameters there.
 
 \section{Data Calibration and Backtesting}\label{sec:backtest}
 
@@ -1131,7 +1143,10 @@ The models of Sections~\ref{sec:merton}--\ref{sec:ou} are continuous-time and ha
 
 \subsection{Data}
 
-We use the daily total return, including dividends, of the CRSP value-weighted index of the S\&P~500 universe (CRSP index number 1000500), downloaded from WRDS\cite{crsp_index}, together with the daily Fama--French risk-free rate.\cite{fama_french_momentum_daily} The total return series is used because the models treat $S_t$ as a wealth process. The two files match date for date, from 1962-01-02 to 2025-12-31 (16{,}108 trading days). The risk-free rate is a daily simple rate in decimals, and its sample average is $4.29\%$ per year. With $\Delta t = 1/252$, the log return on day $i$ is $R_i = \log(1 + r_i)$, where $r_i$ is the simple return. The index is a value-weighted S\&P~500 universe and not the committee-selected S\&P~500 itself, but the difference is small for our purposes.
+We obtain both series through Wharton Research Data Services (WRDS). We use the daily total return, including dividends, on the CRSP value-weighted index of the S\&P~500 universe (index 1000500)~\cite{crsp_index}. For the daily risk-free rate, we use the \texttt{RF} field from the Fama--French three factors plus momentum dataset~\cite{fama_french_momentum_daily}. The total return series is used because the models treat $S_t$ as a wealth process. The two files match date for date, from 1962-01-02 to 2025-12-31 (16{,}108 trading days). The risk-free rate is a daily simple rate in decimals, and its sample average is $4.29\%$ per year. With $\Delta t = 1/252$, the log return on day $i$ is $R_i = \log(1 + r_i)$, where $r_i$ is the simple return. The CRSP index covers the S\&P~500 universe, but its returns can differ from those of the published S\&P~500.
+
+\medskip
+\noindent\textbf{Reproducing the results.} The script \texttt{src/backtest.py} uses the two daily return series described above to calibrate the models and run the backtest. The script \texttt{src/figures.py} regenerates the five figures from the saved results in \texttt{results/} without requiring the original data.
 
 \subsection{Distribution of Observed Returns}
 
@@ -1163,14 +1178,14 @@ The correction $\tfrac12\hat\sigma^2$ appears because the mean of the log return
 \[
 \operatorname{Var}(\hat\mu) = \frac{\sigma^2}{T}, \qquad \text{standard error } \frac{\sigma}{\sqrt T}.
 \]
-This depends only on the \emph{length} of the sample, not on how often returns are observed, so sampling daily instead of monthly does not make $\mu$ any easier to learn, whereas $\sigma$ can be estimated precisely from daily data. With $\sigma \approx 14\%$ and $T = 28$ years the standard error is $2.7\%$, and an approximate $95\%$ interval for $\mu$ is wide (about $\pm 5$ percentage points) relative to an equity premium of about $4$--$7\%$. This is the empirical reason for the Brennan problem.
+This depends only on the \emph{length} of the sample, not on how often returns are observed, so sampling daily instead of monthly does not make $\mu$ any easier to learn, whereas $\sigma$ can be estimated precisely from daily data~\cite{merton1980}. With $\sigma \approx 14\%$ and $T = 28$ years the standard error is $2.7\%$, and an approximate $95\%$ interval for $\mu$ is wide (about $\pm 5$ percentage points) relative to an equity premium of about $4$--$7\%$. This is the empirical reason for the Brennan problem.
 
 \medskip
-\noindent \textbf{Risk-free rate.} The rate is not a model parameter we estimate: $\hat r_k = 252\cdot$(mean daily Fama--French rate over the training sample).
+\noindent \textbf{Risk-free rate.} For window $k$, we set $\hat r_k$ equal to $252$ times the average daily risk-free rate in the training sample. We use this fixed rate to compute portfolio weights and the realized daily rate to update wealth.
 
 \subsection{Test Windows and Recalibration}
 
-The test period is divided into seven non-overlapping calendar blocks of five years (1990--94, 1995--99, \dots, 2020--24). The 250 trading days of 2025 do not form a full window and are not used. Before each window, \emph{all} parameters are re-estimated on all data strictly before 1 January of the window's first year, so the 2000 window is trained on 1962--1999 and the training sample grows from $28$ to $58$ years. No data from a window or later is ever used to fit it. Re-estimation matters because the drift and volatility change over time, and a single calibration on 1962--1989 would be stale by 2020. The calibration before each window is:
+The test period is divided into seven non-overlapping calendar blocks of five years (1990--94, 1995--99, \dots, 2020--24). The 250 trading days of 2025 do not form a full window and are not used. Before each window, we re-estimate the drift, volatility and risk-free rate using all data strictly before 1 January of the window's first year, so the 2000 window is trained on 1962--1999 and the training sample grows from $28$ to $58$ years. No data from a window or later is ever used to fit it. Re-estimation matters because the drift and volatility change over time, and a single calibration on 1962--1989 would be stale by 2020. The calibration before each window is:
 
 \begin{center}
 \small
@@ -1187,11 +1202,11 @@ Window & Test years & Train (yrs) & $\hat\sigma$ & $\hat\mu$ & $\hat r$ & Sharpe
 \end{tabular}
 \end{center}
 
-The following features are worth noting. First, $\hat\mu$ is fairly stable ($10.2\%$ to $12.5\%$) and jumps to $12.5\%$ after the 1990s boom (window 3) before returning to about $11\%$. Second, $\hat\sigma$ rises from about $14\%$ to $16\%$ once 2008 enters the training sample (window 5). Third, $\hat r$ falls steadily from $6.4\%$ to $4.4\%$. The training average includes the high interest rates of the 1960s--1980s, and the average is pulled down only slowly by the low-rate years that follow, so the estimated excess return $\hat\mu - \hat r$ is only $4$--$6.5$ percentage points. This is lower than the $7.6$ points obtained with the earlier placeholder rate of $3\%$, and lowers all the Merton weights. The prior standard deviation $\sqrt{v_0}$ falls from $2.7\%$ to $2.1\%$.
+The drift estimate peaks at $12.5\%$ going into 2000--04, just after the strong returns of the late 1990s. Estimated volatility rises from $14.2\%$ before 2000--04 to $16.2\%$ before 2010--14, by which time the training sample includes 2008. The estimated risk-free rate falls from $6.4\%$ to $4.4\%$ across the seven windows. It falls gradually because each training sample still includes the high interest rates of earlier decades. From the first window to the last, the prior standard deviation $\sqrt{v_0}$ falls from $2.7\%$ to $2.1\%$.
 
 \subsection{Estimating the Brennan Parameters \texorpdfstring{$(m_0, v_0, \sigma)$}{(m0, v0, sigma)}}
 
-\textbf{What can be estimated: $m_0$ and $\sigma$.} The mean of the log return is $(m_0 - \tfrac{\sigma^2}{2})\Delta t$ by the tower property, so $m_0$ is estimated by the Merton estimate: $\hat m_0 = \hat\mu$ from \eqref{eq:mu-hat}, and $\sigma$ by \eqref{eq:sigma-hat}.
+\textbf{Choosing $m_0$ and estimating $\sigma$.} Conditional on the realized drift $\mu$, the training returns follow the Merton model. We estimate $\sigma^2$ by \eqref{eq:sigma-hat} and use $\hat\mu$ from \eqref{eq:mu-hat} as the prior mean $m_0$ at the start of the test window.
 
 \medskip
 \noindent \textbf{What cannot be estimated from returns: $v_0$.} Averaging over the prior, the law of total variance gives
@@ -1201,34 +1216,37 @@ The following features are worth noting. First, $\hat\mu$ is fairly stable ($10.
 This is a single equation in two unknowns, and the two terms scale differently in $\Delta t$ ($\Delta t$ versus $(\Delta t)^2$). With daily data the second term is negligible, so the data pin down $\sigma^2$ but say nothing about $v_0$. There is also a conceptual obstacle: in the model, $\mu$ is a single draw fixed for the whole sample, so along one path the within-sample variance of the returns converges to $\sigma^2\Delta t$ and never contains $v_0$. The quantity $v_0$ is the investor's \emph{prior uncertainty}, a belief and not a statistic of the return series, so it cannot be consistently estimated from one path.
 
 \medskip
-\noindent \textbf{The baseline rule.} Brennan\cite{brennan1998} sets the prior uncertainty equal to the sampling variance of the historical mean. This has a Bayesian justification. Observing the stock for $T$ years gives the sufficient statistic $\hat\mu_T = \mu + \sigma W_T/T$, so $\hat\mu_T \mid \mu \sim N(\mu, \sigma^2/T)$. Applying Bayes' rule with a flat (improper) prior $p(\mu) \propto 1$ reverses the conditioning, $\mu \mid \text{data} \sim N(\hat\mu_T, \sigma^2/T)$, and this posterior is the investor's initial belief at the start of the investment problem:
+\noindent \textbf{The baseline rule.} In his numerical examples, Brennan~\cite[pp.~300--301]{brennan1998} sets the prior variance of the drift equal to the sampling variance of the historical mean return. This has a Bayesian justification. Treating $\sigma$ as known, observing the stock for $T$ years gives the sufficient statistic $\hat\mu_T = \mu + \sigma W_T/T$, so $\hat\mu_T \mid \mu \sim N(\mu, \sigma^2/T)$. Applying Bayes' rule with a flat (improper) prior $p(\mu) \propto 1$ reverses the conditioning, $\mu \mid \text{data} \sim N(\hat\mu_T, \sigma^2/T)$, and this posterior is the investor's initial belief at the start of the investment problem:
 \begin{equation}\label{eq:v0-rule}
 m_0 = \hat\mu_T, \qquad v_0 = \frac{\hat\sigma^2}{T_{\text{train}}} .
 \end{equation}
 This is consistent with the filter. Letting $v_0 \to \infty$ in \eqref{eq:brennan-vt} and \eqref{eq:brennan-mt} gives $v_t = \sigma^2/t$ and $m_t = \big(\log(S_t/S_0) + \tfrac12\sigma^2t\big)/t$, so the prior at the start of a test window is exactly what a Brennan filter would hold if it had been running since 1962 from a diffuse prior. The rule therefore makes $v_0$ shrink as the training sample grows (the last column of the table above).
 
 \medskip
-\noindent \textbf{Why a grid is also used.} The rule \eqref{eq:v0-rule} is only one defensible choice. It rests on a flat prior, constant $\sigma$, i.i.d.\ returns, and a \emph{constant} drift, and if the drift moves over time (the motivation for the OU model) old data should receive less weight and $58$ years of data would make the prior too tight. We therefore report the data-driven rule as the baseline and, as a robustness check, a grid of fixed prior standard deviations of the annual drift of $2\%$, $5\%$, and $10\%$ ($v_0 = 0.0004,\ 0.0025,\ 0.01$). The $2\%$ prior is close to the baseline; $5\%$ and $10\%$ are two to five times larger than the data support and should be read as stress tests of how the strategy behaves when the investor is much less sure of the drift.  However, it should be noted that for the sake of the graphs, we highlight this one particular choice since it is mathematically defensible.
+\noindent \textbf{Why we also use a grid.} The baseline rule \eqref{eq:v0-rule} assumes a flat prior, constant drift and volatility, and i.i.d.\ returns. Under these assumptions, a return from 1962 carries as much information about the drift as a return from 2019. If the drift changes over time, using all $58$ years of data this way may leave us too confident about the drift at the start of 2020. We therefore repeat the backtest with prior standard deviations of $2\%$, $5\%$ and $10\%$ for the annual drift ($v_0=0.0004,\ 0.0025,\ 0.01$). The $2\%$ case is close to the baseline. The other two are stress tests.
 
 \medskip
-\noindent \textbf{Restart.} The closed-form $m_t$ in \eqref{eq:brennan-mt} assumes the prior is set at $t = 0$. The Brennan filter is therefore restarted at the first trading day of each window with prior $N(\hat\mu_k, v_{0,k})$ and horizon $T$ equal to the window length. Running a single filter over 35 years would let $v_t \to 0$, and the strategy would collapse to a Merton investor who knows the drift.
+\noindent \textbf{Restart.} We initialize each test window with prior $N(\hat\mu_k,v_{0,k})$ and set the investment horizon equal to the window length. With $\sigma$ held fixed, the baseline rule gives the same posterior as filtering all the training returns from a flat prior. The variance stays positive at every finite date and tends to zero only as the sample length tends to infinity.
 
 \subsection{Estimating the OU Parameters \texorpdfstring{$(\sigma, \bar\mu, \kappa, \eta)$}{(sigma, mu bar, kappa, eta)}}
 
-\textbf{What can be estimated: $\sigma$ and $\bar\mu$.} The mean of the return is $(\bar\mu - \tfrac{\sigma^2}{2})\Delta t$ for a stationary drift with mean $\bar\mu$, so $\sigma$ and $\bar\mu$ are estimated exactly as in the Merton model, $\hat\sigma$ and $\hat\mu_k$.
+\textbf{Estimating $\sigma$ and $\bar\mu$.} For a stationary drift,
+$\mathbb{E}[R_i]=(\bar\mu-\sigma^2/2)\Delta t$. The contribution of the drift to $\operatorname{Var}(R_i)$ is of order $(\Delta t)^2$, so at daily frequency we approximate the variance by $\sigma^2\Delta t$. We then use \eqref{eq:sigma-hat} and \eqref{eq:mu-hat} as in the Merton model.
 
 \medskip
-\noindent \textbf{What cannot be estimated: $\kappa$ and $\eta$.} For non-overlapping returns over an interval $h$, the moments of the stationary OU model are
+\noindent \textbf{Estimating $\kappa$ and $\eta$ by matching moments.} For non-overlapping returns over an interval $h$, the moments of the stationary OU model are
 \begin{align*}
 \operatorname{Var}(R_i) &= \sigma^2 h + \frac{\eta^2}{\kappa^3}\big(\kappa h - 1 + e^{-\kappa h}\big), \\
 \operatorname{Cov}(R_i, R_{i+1}) &= \frac{\eta^2}{2\kappa^3}\big(1 - e^{-\kappa h}\big)^2, \qquad
 \operatorname{Cov}(R_i, R_{i+2}) = \frac{\eta^2}{2\kappa^3}\big(1 - e^{-\kappa h}\big)^2 e^{-\kappa h}.
 \end{align*}
-(These follow from $R_i = \int(\mu_s - \tfrac{\sigma^2}{2})\,ds + \sigma\Delta W$ and the covariance function $\frac{\eta^2}{2\kappa}e^{-\kappa|u|}$ of the stationary drift.) In the population the ratio $\operatorname{Cov}(R_i,R_{i+2})/\operatorname{Cov}(R_i,R_{i+1}) = e^{-\kappa h}$ identifies $\kappa$, and the lag-1 covariance then identifies $\eta^2$. In the data, however, the signal is far too small. It should be noted here that Brennan described this difficulty of data fitting as his reasoning for not fitting a mean-reverting process in his 1998 paper.\cite{brennan1998} For $\kappa h$ small, the lag-1 autocorrelation of $h$-period returns is approximately $\rho_1 \approx v_\infty h/\sigma^2$, where $v_\infty = \eta^2/(2\kappa)$ is the stationary variance of the drift. Even if $v_\infty$ were as large as the Brennan prior variance $v_{0,k}$ and $h = 1/12$ (monthly returns), this gives $\rho_1 \le 0.003$. The sampling standard error with $N$ monthly returns is about $1/\sqrt N \approx 0.04$--$0.05$. The table reports the diagnostic for each training sample.
+(These follow from $R_i = \int(\mu_s - \tfrac{\sigma^2}{2})\,ds + \sigma\Delta W$ and the covariance function $\frac{\eta^2}{2\kappa}e^{-\kappa|u|}$ of the stationary drift.) In the population the ratio $\operatorname{Cov}(R_i,R_{i+2})/\operatorname{Cov}(R_i,R_{i+1}) = e^{-\kappa h}$ identifies $\kappa$, and the lag-1 covariance then identifies $\eta^2$. In the data, however, the signal is far too small. Brennan~\cite[p.~297, footnote~2]{brennan1998} also considered an OU drift and reported difficulty identifying its parameters with a Kalman filter. Write $v_{\mathrm{stat}}=\eta^2/(2\kappa)$ for the stationary variance of the drift. For small $h$, the lag-1 autocorrelation satisfies
+$\rho_1\approx v_{\mathrm{stat}}h/\sigma^2$.
+With $v_{\mathrm{stat}}=v_{0,k}$ and $h=1/12$, the implied autocorrelation is at most about $0.003$. For comparison, the approximate standard error under zero autocorrelation is $1/\sqrt{N}$, about $0.04$--$0.05$ here. The table uses non-overlapping blocks of 21 trading days.
 
 \begin{center}
 \small
-\renewcommand{\arraystretch}{1.3}
+\renewcommand{\arraystretch}{1}
 \begin{tabular}{c l c c c c c c}
 Window & Training sample & $N$ (months) & $\hat\rho_1$ & s.e. & implied $\rho_1$ & $\widehat{\mathrm{Cov}}_2/\widehat{\mathrm{Cov}}_1$ & admissible? \\ \hline
 1 & 1962--1989 & $335$ & $-0.009$ & $0.055$ & $0.0030$ & $4.56$ & no \\
@@ -1241,19 +1259,19 @@ Window & Training sample & $N$ (months) & $\hat\rho_1$ & s.e. & implied $\rho_1$
 \end{tabular}
 \end{center}
 
-An estimate is admissible only if the lag-1 covariance is positive (so that $\eta^2 > 0$) and the ratio lies in $(0,1)$ (so that $\kappa > 0$). None of the seven windows satisfies both: the sample lag-1 autocorrelation is negative in every window, and the ratio is either outside $(0,1)$ or has the wrong sign (in window 3 the ratio is in $(0,1)$ but the lag-1 covariance is negative). Moreover, even if the model were exactly right, detecting an autocorrelation of $0.003$ at the $5\%$ level would need about $(1.96/0.003)^2 \approx 4\times 10^5$ monthly returns, more than $30{,}000$ years of data. The same holds at weekly and annual frequencies. This is the identification problem of the Brennan prior in a stronger form: for Brennan, $v_0$ could at least be set from the sampling variance of $\hat\mu$, but for the OU model the persistence $\kappa$ is not informed by the returns at all.
+An admissible estimate requires a positive lag-1 covariance and a ratio of lag-2 to lag-1 covariances in $(0,1)$. The sample lag-1 covariance is negative in every training window. Thus, although the population moments identify $\kappa$ and $\eta$, the sample moment equations have no admissible solution in any of the seven windows. For scale, an autocorrelation of $0.003$ would equal $1.96$ approximate standard errors only after about $(1.96/0.003)^2\approx 4.3\times 10^5$ monthly returns, or more than $30{,}000$ years.
 
 \medskip
 \noindent \textbf{Hyperparameters.} We therefore fix $\kappa$ and $\eta$ in advance and report results on a grid, using the following assumptions.
 \begin{itemize}
-\item \textbf{Stationary standard deviation of the drift.} We set $\sqrt{\eta^2/(2\kappa)} = \sqrt{v_{0,k}} = \hat\sigma_k/\sqrt{T_k}$, Brennan's initial uncertainty, so that the OU and Brennan investors start from the same uncertainty and differ only in how the drift evolves. The values $2\%$, $5\%$, and $10\%$ (with $\kappa = 0.5$) are used as a sensitivity check, exactly as for Brennan.
+\item \textbf{Stationary standard deviation of the drift.} We set $\sqrt{\eta^2/(2\kappa)} = \sqrt{v_{0,k}} = \hat\sigma_k/\sqrt{T_k}$, Brennan's initial uncertainty, so that the stationary variance of the OU drift matches Brennan's prior variance. The OU filter enters the test window with a smaller conditional variance. The values $2\%$, $5\%$, and $10\%$ (with $\kappa = 0.5$) are used as a sensitivity check, exactly as for Brennan.
 \item \textbf{Speed of mean reversion.} $\kappa \in \{0.1,\ 0.5,\ 2.0\}$, with half-lives $\ln 2/\kappa \approx 6.9$, $1.4$, and $0.35$ years, covering slow, intermediate, and fast reversion relative to the five-year horizon. The volatility of the drift is then $\eta = \sqrt{2\kappa}\,\sqrt{v_{0,k}}$.
 \end{itemize}
 The stationary SD and $\kappa$ jointly pin down $\eta$, so only two quantities are chosen. The resulting filter standard deviations are:
 
 \begin{center}
 \small
-\renewcommand{\arraystretch}{1.3}
+\renewcommand{\arraystretch}{1}
 \begin{tabular}{c c c c c}
 Window & $\kappa$ & $\eta$ & Steady-state filter SD $\sqrt{v_\infty}$ & Stationary SD of $\mu_t$ \\ \hline
 1 & $0.1$ & $1.2\%$ & $2.51\%$ & $2.69\%$ \\
@@ -1268,13 +1286,13 @@ Window & $\kappa$ & $\eta$ & Steady-state filter SD $\sqrt{v_\infty}$ & Stationa
 The steady-state filter SD is only slightly below the stationary SD, because the daily return noise ($14$--$16\%$ per year) is large compared with a drift whose SD is about $2$--$3\%$. The filter can learn very little about the drift.
 
 \medskip
-\noindent \textbf{Filter initialization.} Unlike Brennan's filter, the OU filter does not collapse ($v_t \to v_\infty > 0$) and is not restarted. It is run from the first day of the sample (1962) through the training data, from the stationary prior $N(\hat\mu_k, v_{0,k})$, so that it enters window $k$ with its own $(m, v)$. This is a small circularity, since the prior mean $\hat\mu_k$ is estimated from data that the filter then processes. The long-run mean $\bar\mu$ is also treated as known, although it is as uncertain as the stationary SD ($\hat\sigma_k/\sqrt{T_k}$).
+\noindent \textbf{Filter initialization.} For each window $k$, we initialize the OU filter in 1962 with the stationary prior $N(\hat\mu_k,v_{0,k})$ and run it through the training sample. We carry the resulting mean and variance into the test window. The training returns thus serve two purposes. We use them first to estimate the long-run mean $\hat\mu_k$ and then to update the filter. We treat the fitted mean as known, so the filter variance does not account for uncertainty in that estimate.
 
 \subsection{Summary of Parameters}
 
 \begin{center}
 \footnotesize
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1}
 \setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{l p{6.5cm} X}
 Parameter & How set & Why \\ \hline
@@ -1282,7 +1300,7 @@ $\sigma$ & Estimated, \eqref{eq:sigma-hat}
 & Daily data pin it down precisely. \\
 
 $\mu$, $m_0$, $\bar\mu$ & Estimated, \eqref{eq:mu-hat} 
-& Standard error $\sigma/\sqrt{T} \approx 2$--$3\%$, large but a single estimate exists. \\
+& For constant drift and known $\sigma$, the standard error is $\sigma/\sqrt{T} \approx 2$--$3\%$. \\
 
 $r$ & Estimated: mean Fama--French rate over training sample 
 & Observed directly; changes by window. \\
@@ -1303,24 +1321,28 @@ Within window $k$ (daily rebalancing, no transaction costs, no leverage constrai
 \item \textbf{Brennan:} $w_t = \dfrac{m_t - \hat r_k}{(1-\gamma)\hat\sigma_k^2 - \gamma v_t(T - t)}$ from \eqref{eq:brennan-weight}, with $m_t$ and $v_t$ from \eqref{eq:brennan-mt} and \eqref{eq:brennan-vt} and $T$ the window length. If the denominator becomes nonpositive (which can happen only for $\gamma > 0$), the window is skipped.
 \item \textbf{OU:} the weight \eqref{eq:ou-weight}, with auxiliary variables computed by solving the ODE system \eqref{eq:ou-B-ode}--\eqref{eq:ou-C-ode} backward with a fourth-order Runge--Kutta method, and $v_t$ from \eqref{eq:ou-vt}.
 \end{itemize}
-All filtered estimates at day $j$ use only returns through day $j-1$, so there is no look-ahead. Wealth follows the daily recursion
+We update the OU mean by a daily Euler step using the simple index return and skip any window in which the OU solution fails the validity conditions. The weights for day $j$ use only returns through day $j-1$. Wealth follows the daily recursion
 \[
 W_{j+1} = W_j\big( 1 + rf_j + w_j\,(ret_j - rf_j) \big),
 \]
 where $rf_j$ is the realized daily Fama--French rate and $ret_j$ is the index return. The weights use the training-average $\hat r_k$, while wealth uses the realized rate.
 
 \medskip
-\noindent \textbf{Performance measure.} For each strategy and window we compute terminal wealth $W_T$ per \$1 invested. Strategies are ranked by the certainty equivalent (CE),
+\noindent \textbf{Performance measure.} Each window starts with \$1.
+If the daily wealth multiplier is ever nonpositive, we set terminal wealth to zero and retain that window.
+Let $\mathcal K$ be the set of windows that were not skipped and $n=|\mathcal K|$. For $n>0$ the certainty equivalent (CE) and its annualized growth rate are
 \[
-\mathrm{CE} = \big( \gamma\,\bar U \big)^{1/\gamma}, \qquad \bar U = \frac{1}{7}\sum_{k=1}^{7}\frac{W_{T,k}^{\gamma}}{\gamma},
+\mathrm{CE}=\left(\frac{1}{n}\sum_{k\in\mathcal K} W_{T,k}^{\gamma}\right)^{1/\gamma},
+\qquad \mathrm{CE}^{1/5}-1.
 \]
-and its annualized growth rate $\mathrm{CE}^{1/5} - 1$. The CE is the sure terminal wealth that gives the same expected utility as the strategy. It equals the power mean of order $\gamma$ of the terminal wealths, which weights bad outcomes more heavily as $\gamma$ becomes more negative and tends to the geometric mean as $\gamma \to 0$. It is therefore the measure that the strategies were derived to maximize. Rankings are comparable only within a given $\gamma$, since each $\gamma$ is a different investor. For $\gamma < 0$, a window with $W_T \to 0$ gives $U \to -\infty$ and a CE growth rate of $-100\%$, so a single ruinous window dominates the measure.
+We interpret zero wealth by continuity and report no CE if $n=0$.
+We restrict the seven-window rankings to strategies with $n=7$. The CE is the sure terminal wealth that gives the same expected utility as the strategy. It equals the power mean of order $\gamma$ of the terminal wealths, which weights bad outcomes more heavily as $\gamma$ becomes more negative and tends to the geometric mean as $\gamma \to 0$. It is therefore the measure that the strategies were derived to maximize. Rankings are comparable only within a given $\gamma$, since each $\gamma$ is a different investor. For $\gamma < 0$, a window with $W_T \to 0$ gives $U \to -\infty$ and a CE growth rate of $-100\%$, so a single ruinous window dominates the measure.
 
 \subsection{Results}
 
 \begin{center}
 \small
-\renewcommand{\arraystretch}{1}
+\renewcommand{\arraystretch}{0.85}
 \begin{tabular}{r l c c c}
 $\gamma$ & Strategy & Avg.\ weight & CE growth (p.a.) & Min.\ terminal wealth \\ \hline
 $0.5$ & Merton & $4.78$ & $33.5\%$ & $0.0055$ \\
@@ -1350,7 +1372,7 @@ $-4$ & OU, $\kappa = 2.0$ & $0.475$ & $4.63\%$ & $0.993$ \\
 \end{tabular}
 \end{center}
 
-\noindent \textbf{Sensitivity to the prior SD} (CE growth per year; OU rows use $\kappa = 0.5$):
+\noindent \textbf{Sensitivity to drift uncertainty.} The table reports annualized CE growth. The three OU columns use $\kappa=0.5$.
 
 \begin{center}
 \small
@@ -1383,25 +1405,25 @@ Window & Test years & Merton & Brennan, baseline & OU, $\kappa = 0.5$ \\ \hline
 
 \subsection{Statistical Caveats}
 
-Three facts limit what can be concluded from these tables. First, there are only seven non-overlapping windows from a single historical path, so the CE is driven by one or two of them. For $\gamma = -1$, baseline Brennan beats Merton in only windows 2 and 3. The paired difference of log terminal wealth, Brennan minus Merton, has a mean of about $0.012$ and a standard error of about $0.027$ across the seven windows, a $t$-statistic of about $0.4$, so the $0.04$-point difference in CE growth ($7.47\%$ vs.\ $7.43\%$) is indistinguishable from zero. Second, the results depend on where the windows start: moving the boundaries by two weeks moved the CE growth by about one percentage point or more in earlier runs. Third, the baseline Brennan and OU strategies hold weights within a few percent of Merton's, because the drift uncertainty ($2$--$3\%$) is small compared with the estimated equity premium, so differences between the three models are small by construction. The wide-prior cases are where the strategies differ, and they are stress tests and not estimates. The $\gamma = 0.5$ case has average weights near $5$ and is dominated by a few windows, so it is reported for completeness only. Further discussion is in Section~\ref{sec:graphs}.
+Three facts limit what can be concluded from these tables. First, there are only seven non-overlapping windows from a single historical path, so the CE is driven by one or two of them. For $\gamma=-1$, baseline Brennan finishes ahead of Merton in just two windows, 1995--99 and 2000--04. For this investor, the certainty equivalent is the harmonic mean of the seven terminal wealth values. Annualizing it gives $7.47\%$ for baseline Brennan and $7.43\%$ for Merton. Excluding 1995--99 reverses the ranking (Section~\ref{sec:graphs-wealth}). Second, the results depend on where the windows start: moving the boundaries by two weeks moved the CE growth by about one percentage point or more in earlier runs. Third, the baseline strategies have similar average stock weights. For $\gamma=-1$, these are $1.20$ for Merton, $1.15$ for Brennan and $1.19$ for OU with $\kappa=0.5$. The wider priors are stress tests. The results for $\gamma=0.5$ also require care because the three strategies invest about five times the investor's wealth in stocks on average (Section~\ref{sec:graphs}).
 
-\section{Graphs and Conclusions}\label{sec:graphs}
+\section{Interpreting the Backtest}\label{sec:graphs}
 
-This section presents the results of Section~\ref{sec:backtest} graphically and interprets them. The performance measure comes first (Figure~\ref{fig:ce}), followed by the quantities behind it: terminal wealth in each window, average stock weights, calibrated inputs, and the path of the Brennan strategy inside individual windows. Where one strategy per model is highlighted, blue is Merton, orange is baseline Brennan, and green is OU with $\kappa = 0.5$. The last of these is the middle value of the grid and the one used in the OU sensitivity check. It was not estimated, and it was not chosen for its performance.
+Figure~\ref{fig:ce} compares the annualized certainty-equivalent growth rates reported in Section~\ref{sec:backtest}. We then look at the terminal wealth and stock weights behind those rates. Where we highlight one strategy per model, blue denotes Merton, orange denotes baseline Brennan and green denotes OU with $\kappa=0.5$. We chose $\kappa=0.5$ for the figures and the OU sensitivity analysis because it is the middle value on our grid.
 
 \subsection{Certainty-Equivalent Growth}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_ce_growth.pdf}
-\caption{Certainty-equivalent growth rate of five-year terminal wealth, 1990--2024. All panels share one scale. Strategies with skipped windows are noted in text and not drawn.}
+\caption{Annualized certainty-equivalent growth across the seven five-year windows from 1990 to 2024. Each panel represents one level of risk aversion. Only strategies with results for all seven windows have bars.}
 \label{fig:ce}
 \end{figure}
 
 \noindent \textbf{The three models are close.} For $\gamma = -1$, Merton, baseline Brennan, and OU with $\kappa = 0.5$ all grow at about $7.4$--$7.5\%$ per year. For $\gamma = -4$ they lie between $4.5\%$ and $4.7\%$, with Merton highest. For $\gamma = 0.5$ the spread is larger, from $33.5\%$ (Merton) to $36.4\%$ (baseline Brennan), but this investor is highly leveraged and the figure rests heavily on one window (Section~\ref{sec:graphs-wealth}).
 
 \medskip
-\noindent \textbf{More prior uncertainty did not help.} For every $\gamma$, raising the prior standard deviation from $2\%$ to $5\%$ and $10\%$ lowers CE growth, in both Brennan and OU, wherever all seven windows can be computed. For $\gamma = -1$, baseline-comparable priors give about $7.4$--$7.5\%$, while a $10\%$ prior gives only about $1.2$--$1.3\%$. For $\gamma = 0.5$, the $10\%$ prior cannot be evaluated: Brennan skips all seven windows and OU skips four, so the OU figure of $-75.5\%$, based on three windows, is not comparable with the others.
+\noindent \textbf{Greater uncertainty lowered CE growth.} We vary the prior standard deviation of the drift for Brennan and its stationary standard deviation for OU with $\kappa=0.5$. In every comparison with seven complete windows, CE growth falls as we increase the standard deviation. For $\gamma=-1$, raising it from $2\%$ to $10\%$ lowers annualized CE growth from $7.49\%$ to $1.26\%$ for Brennan and from $7.38\%$ to $1.15\%$ for OU. For $\gamma=0.5$ at $10\%$, Brennan skips all seven windows and OU skips four. The OU growth rate of $-75.5\%$ covers only the three remaining windows.
 
 \medskip
 \noindent \textbf{Mean reversion shows no consistent advantage.} The slowest reversion, $\kappa = 0.1$, is the best OU case for $\gamma = 0.5$ and the worst of the three for $\gamma = -1$ and $\gamma = -4$. For $\gamma < 0$, faster reversion gives results closer to Merton's.
@@ -1413,11 +1435,11 @@ This section presents the results of Section~\ref{sec:backtest} graphically and 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_terminal_wealth.pdf}
-\caption{Terminal wealth per \$1 in each test window. All panels share one logarithmic scale; bars start at break-even (\$1).}
+\caption{Terminal wealth per \$1 invested at the start of each five-year window. Each panel has its own logarithmic vertical scale. The dashed line marks break-even (\$1).}
 \label{fig:wealth}
 \end{figure}
 
-Figure~\ref{fig:wealth} shows the outcomes that the certainty equivalent averages. On a logarithmic scale, equal distances represent equal ratios, so a bar reaching $2$ and a bar reaching $0.5$ have the same height in opposite directions.
+Within each panel of Figure~\ref{fig:wealth}, doubling the initial investment and losing half of it give bars of equal length on opposite sides of the dashed line. To compare outcomes across panels, use the dollar amounts printed on the bars.
 
 \medskip
 \noindent \textbf{The window matters more than the model.} Differences between windows are far larger than differences between strategies within a window. All three strategies lose money in 2000--04 for every $\gamma$, and all gain strongly in 1995--99.
@@ -1433,7 +1455,7 @@ Figure~\ref{fig:wealth} shows the outcomes that the certainty equivalent average
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig3_avg_weight.pdf}
-\caption{Average weight in the index across test windows. A weight above $1$ means borrowing at the risk-free rate. All panels share one scale.}
+\caption{Average stock weight by strategy. We average the daily weights within each window and give all seven windows equal weight. The dashed line marks a stock weight of $1$. A weight above $1$ means the investor borrows to buy more stock.}
 \label{fig:weights}
 \end{figure}
 
@@ -1447,18 +1469,18 @@ Figure~\ref{fig:wealth} shows the outcomes that the certainty equivalent average
 \begin{figure}[H]
 \centering
 \includegraphics[scale = 0.75]{figures/fig4_calibration.pdf}
-\caption{Parameters re-estimated before each test window. The four annual rates share one scale; the Sharpe ratio is unitless and has its own.}
+\caption{Each date range identifies the upcoming test window. We estimate the inputs using only data available before that window. The first four panels share a percentage scale. The Sharpe ratio has its own scale.}
 \label{fig:calib}
 \end{figure}
 
-Figure~\ref{fig:calib} plots the calibration table of Section~\ref{sec:backtest}. The drift estimate stays between $10.2\%$ and $12.5\%$, volatility rises from about $14\%$ to $16\%$, the risk-free rate falls steadily, and the prior standard deviation shrinks slowly as data accumulate. The Sharpe ratio is highest, at $0.46$, going into 2000--04, after the strong returns of 1995--99. This produces the largest Merton weight of any window ($1.63$ at $\gamma = -1$) immediately before the window in which all strategies lose money. It illustrates the risk of treating a single estimate of the drift as exact.
+Figure~\ref{fig:calib} shows how the estimates in Section~\ref{sec:backtest} change from one window to the next. The estimated Sharpe ratio peaks at $0.46$ just before 2000--04, after the strong returns of 1995--99. At that point the estimated excess return is $6.6$ percentage points and estimated volatility is $14.2\%$. For $\gamma=-1$, these inputs give a Merton weight of $1.63$, the largest in any window. The Merton investor borrows the most just before a five-year period in which all three strategies lose money.
 
 \subsection{The Brennan Strategy Inside the Test Windows}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.9\textwidth]{figures/fig5_weight_path.pdf}
-\caption{Merton and baseline Brennan weights (left) and Brennan's filtered drift (right) in four windows, $\gamma = -1$. Each column shares one vertical scale.}
+\caption{Stock weights for Merton and baseline Brennan (left) and Brennan's evolving drift estimate (right) in four test windows for $\gamma=-1$. On the right, the dashed line marks the initial drift estimate and the dotted line marks the risk-free rate used to compute the weights.}
 \label{fig:path}
 \end{figure}
 
@@ -1470,48 +1492,64 @@ Figure~\ref{fig:path} shows four of the seven windows, spaced a decade apart. Th
 \medskip
 \noindent \textbf{The other three windows: learning changes little.} The drift estimate stays within about $1$ percentage point of $\hat\mu_k$, and the average Brennan weight is within $0.07$ of Merton's. In 2010--14 and 2020--24 the estimate ends above its starting value and the Brennan weight finishes above Merton's. In 2020--24 the sharp market fall of early 2020 appears as a brief drop in both the estimate and the weight.
 
-\subsection{Conclusions}
+\subsection{Summary of Results}
 
 \begin{enumerate}
 \item \textbf{Learning offers limited benefits in this sample.} With the baseline prior, the daily updates to the drift estimate are small relative to its level, and the CE growth of Brennan and Merton differs by at most a few tenths of a percentage point for $\gamma < 0$.
 \item \textbf{No model is consistently best.} The ordering changes with $\gamma$, and for $\gamma = -1$ and $\gamma = 0.5$ it depends on including 1995--99.
-\item \textbf{Modeling mean reversion adds no clear value.} The OU results depend on $\kappa$, which the return data cannot identify.
+\item \textbf{Modeling mean reversion adds no clear value.} The OU results depend on $\kappa$, which we could not estimate reliably from these samples.
 \item \textbf{Choices made by the investor matter more than the choice of model.} Risk aversion and the assumed prior uncertainty change weights and outcomes far more than the difference between Merton, baseline Brennan, and OU.
 \end{enumerate}
 
-These conclusions are descriptive. They rest on seven windows from one historical path, and the caveats of Section~\ref{sec:backtest} apply: the difference between baseline Brennan and Merton at $\gamma = -1$ is statistically indistinguishable from zero.
+These conclusions are descriptive. They rest on seven windows from one historical path, and the caveats of Section~\ref{sec:backtest} apply.
 
 \section{Limitations and Possible Next Steps}\label{sec:limitations}
 
-\noindent \textbf{Limitations of the evidence.} The empirical results rest on seven non-overlapping windows from a single historical path, so they cannot separate a real advantage from luck (Section~\ref{sec:backtest}). The OU strategy has a second problem: $\kappa$ and $\eta$ are not identified by return data in any window, so the OU results describe a grid of assumed investors and not an estimated one. The long-run mean $\bar\mu$ is also treated as known, and the OU filter is initialized with a prior mean estimated from the same data it then processes. The baseline prior $v_0 = \hat\sigma^2/T_{\text{train}}$ is defensible only if the drift is constant, which is the assumption the OU model was meant to relax.
+\noindent \textbf{Limitations of the evidence.} The empirical results rest on seven non-overlapping windows from a single historical path, so they cannot separate a real advantage from luck (Section~\ref{sec:backtest}). In every training sample, the method of moments fails to give admissible estimates of $\kappa$ and $\eta$. The OU results therefore depend on the values we assume for the speed of mean reversion and the stationary standard deviation of the drift.. The long-run mean $\bar\mu$ is also treated as known, and the OU filter is initialized with a prior mean estimated from the same data it then processes. The baseline prior $v_0 = \hat\sigma^2/T_{\text{train}}$ is defensible only if the drift is constant, which is the assumption the OU model was meant to relax.
 
 \medskip
 \noindent \textbf{Limitations of the models.} All three models assume constant volatility, a single risky asset, and an investor who cares only about terminal wealth, with no consumption or intermediate withdrawals. Real volatility moves over time (the estimate of $\hat\sigma$ rose from about $14\%$ to $16\%$ once 2008 entered the sample), and a time-varying $\sigma$ would change both the weights and the filter. The Gaussian structure that gives closed-form solutions is also what ties the drift's uncertainty to a single number, $v_t$, and it excludes fat tails and jumps.
 
 \medskip
-\noindent \textbf{Practical implementation.} The backtest assumes daily rebalancing, no transaction costs, no borrowing spread, and unconstrained leverage. Each of these flatters the strategies. The weights for $\gamma = 0.5$ average near $5$, which no investor could hold, and which produced near-total losses in individual windows. For $\gamma < 0$ the weights are close to $1$ and implementable, but the three models differ by only a few percent in weight, which is likely smaller than the cost of trading the difference. A practical investor would rebalance less often, cap leverage, and recalibrate on a fixed schedule as done here. The index itself is also a value-weighted S\&P~500 universe, not a tradable fund with fees.
+\noindent \textbf{Practical implementation.} The backtest assumes daily rebalancing, no transaction costs, no borrowing spread, and unconstrained leverage. The borrowing assumptions matter most for the highly leveraged portfolios. For $\gamma=0.5$, the three baseline strategies invest about five times the investor's wealth in stocks on average. At a weight of $5$, every \$1 of wealth supports a \$5 stock position financed with \$4 of borrowing. Even a small borrowing spread could therefore have a sizable effect on returns. It would be useful to see whether the rankings change when we introduce trading costs, a borrowing spread and a leverage cap. An investor tracking the index through a fund would also pay fees.
 
 \medskip
 \noindent \textbf{Possible next steps:}
 \begin{enumerate}
 \item Use overlapping windows with a block bootstrap, or additional markets and sample periods, to obtain more evidence than seven windows.
 \item Estimate $\kappa$ and $\eta$ jointly with a Bayesian or state-space method on a longer sample, or on data that carries more signal about the drift.
-\item Add observable predictors of the drift, such as dividend yield, as extra observed processes in the same Kalman framework\cite{fouque2015}.
-\item Allow stochastic volatility, and incorporate transaction costs and leverage limits, which would likely require numerical solutions of the HJB equation.
+\item Test whether adding dividend yield to the filter improves out-of-sample portfolio performance. Welch and Goyal~\cite{welchGoyal2008} study dividend yield as a predictor of the equity premium.
 \item Add several risky assets and consumption, which would move the problem beyond the scalar Riccati structure used here.
 \end{enumerate}
 
-\section{Final Conclusion}\label{sec:fincon}
+\section{Conclusion}\label{sec:fincon}
 
 This project compared three investors who differ only in how they treat the drift of a risky asset: Merton's, who treats a single estimate as exact; Brennan's, who learns about a constant but unknown drift; and one who learns about a drift that follows an Ornstein--Uhlenbeck process. Stochastic optimal control gave a common method for all three. The dynamic programming principle yields the HJB equation, a power-utility ansatz removes wealth from the problem, and the Kalman filter with the innovation process turns each partial-information problem into a fully observed one. The Merton weight is constant. The Brennan weight is \eqref{eq:brennan-weight}, with a correction that depends on how much uncertainty remains and how much of the horizon is left. The OU weight is \eqref{eq:ou-weight}, whose coefficients come from a triangular system of ODEs that reduces to the Brennan weight when $\kappa = \eta = 0$. Each solution was checked against the HJB equation and, for the OU case, numerically.
 
 \medskip
-The backtest asked whether these formulas help out of sample. In this sample, the answer is only slightly. With the baseline prior, the three strategies delivered certainty-equivalent growth rates within a few tenths of a percentage point of each other for $\gamma < 0$, and the small edge of Brennan over Merton at $\gamma = -1$ disappears when 1995--99 is removed and is statistically indistinguishable from zero. A wider prior uncertainty lowered performance, and mean reversion showed no consistent advantage, partly because $\kappa$ cannot be identified from returns. The effects of the models match the theory: drift uncertainty makes an investor with $\gamma < 0$ more cautious and an investor with $0 < \gamma < 1$ more aggressive, but the size of the effect is small because the uncertainty in the drift ($2$--$3\%$) is small relative to the estimated equity premium.
+The backtest asked whether these formulas help out of sample. In this sample, the answer is only slightly. With the baseline prior, the three strategies delivered certainty-equivalent growth rates within a few tenths of a percentage point of each other for $\gamma < 0$, and the small edge of Brennan over Merton at $\gamma = -1$ reverses when 1995--99 is removed. A wider prior uncertainty lowered performance, and mean reversion showed no consistent advantage over the grid of $\kappa$ values we tested. The effects of the models match the theory: drift uncertainty makes an investor with $\gamma < 0$ more cautious and an investor with $0 < \gamma < 1$ more aggressive, but the size of the effect is small because the uncertainty in the drift ($2$--$3\%$) is small relative to the estimated equity premium.
 
 \medskip
 The more useful lesson concerns the investor's own choices. Risk aversion and the assumed prior uncertainty changed the weights and outcomes far more than the choice among the three models did. The window mattered more than the model: every strategy lost money in 2000--04 and gained strongly in 1995--99. The Merton investor's largest weight came immediately before the window in which all strategies lost money, which shows the danger of treating an estimated drift as exact, even when the formal fix, learning, offers only a small gain. Learning about the drift is therefore best seen as a disciplined way to account for estimation risk, and not as a source of added return. These conclusions rest on one historical path and seven windows, and the limitations of Section~\ref{sec:limitations} apply.
 
+\section*{Disclosure of Generative AI Use}
+
+I used OpenAI's ChatGPT and Anthropic's Claude to explore extensions of Merton's model, work through the solutions of the Hamilton--Jacobi--Bellman equations and the associated systems of ordinary differential equations, debug Python code, and convert handwritten mathematics into \LaTeX{}.
+
+\medskip
+During revision, ChatGPT helped check the derivations and backtest results, rewrite the original Python notebook as separate scripts for the backtest and figures, and improve the plots. Both tools helped identify relevant references and draft and revise portions of the text, including the discussion of limitations and possible extensions. I take responsibility for the analysis, code, and conclusions presented here.
+
 \clearpage
 \printbibliography[heading=bibintoc, title={References}]
+
+\bigskip
+\bigskip
+\noindent\begin{minipage}{\linewidth}
+This paper represents my own work in accordance with University regulations.
+
+\bigskip
+\bigskip
+\noindent Signature\quad\rule{2.75in}{0.4pt}
+\end{minipage}
 
 \end{document}
