@@ -5,6 +5,7 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{amsthm}
+\usepackage{float}
 \usepackage{mathtools}
 \usepackage{xcolor}
 \usepackage{tabularx}
@@ -1392,7 +1393,7 @@ This section presents the results of Section~\ref{sec:backtest} graphically and 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig1_ce_growth.png}
+\includegraphics[width=\textwidth]{figures/fig1_ce_growth.pdf}
 \caption{Certainty-equivalent growth rate of five-year terminal wealth, 1990--2024. All panels share one scale. Strategies with skipped windows are noted in text and not drawn.}
 \label{fig:ce}
 \end{figure}
@@ -1411,7 +1412,7 @@ This section presents the results of Section~\ref{sec:backtest} graphically and 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig2_terminal_wealth.png}
+\includegraphics[width=\textwidth]{figures/fig2_terminal_wealth.pdf}
 \caption{Terminal wealth per \$1 in each test window. All panels share one logarithmic scale; bars start at break-even (\$1).}
 \label{fig:wealth}
 \end{figure}
@@ -1431,7 +1432,7 @@ Figure~\ref{fig:wealth} shows the outcomes that the certainty equivalent average
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig3_avg_weight.png}
+\includegraphics[width=\textwidth]{figures/fig3_avg_weight.pdf}
 \caption{Average weight in the index across test windows. A weight above $1$ means borrowing at the risk-free rate. All panels share one scale.}
 \label{fig:weights}
 \end{figure}
@@ -1443,9 +1444,9 @@ Figure~\ref{fig:wealth} shows the outcomes that the certainty equivalent average
 
 \subsection{Calibrated Inputs}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{fig4_calibration.png}
+\includegraphics[scale = 0.75]{figures/fig4_calibration.pdf}
 \caption{Parameters re-estimated before each test window. The four annual rates share one scale; the Sharpe ratio is unitless and has its own.}
 \label{fig:calib}
 \end{figure}
@@ -1454,9 +1455,9 @@ Figure~\ref{fig:calib} plots the calibration table of Section~\ref{sec:backtest}
 
 \subsection{The Brennan Strategy Inside the Test Windows}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.9\textwidth]{fig5_weight_path.png}
+\includegraphics[width=0.9\textwidth]{figures/fig5_weight_path.pdf}
 \caption{Merton and baseline Brennan weights (left) and Brennan's filtered drift (right) in four windows, $\gamma = -1$. Each column shares one vertical scale.}
 \label{fig:path}
 \end{figure}
