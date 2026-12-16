@@ -2,7 +2,7 @@
 
 **Chris Barton** · Princeton University · ORFE Junior Independent Work (ORF 375) · Fall 2026
 
-**[Read the paper (PDF)](paper.pdf)** · [Backtest](src/backtest.py) · [Results by window](results/by_window.csv) · [LaTeX source](main.tex)
+**[Read the paper (PDF)](ORF375_final_paper.pdf)** · [Backtest](src/backtest.py) · [Results by window](results/by_window.csv) · [LaTeX source](main.tex)
 
 **Does learning about expected returns improve portfolio performance?** I tested three portfolio strategies on a U.S. stock index over seven non-overlapping five-year periods from 1990 to 2024. The choice of period mattered more than the choice of model.
 
